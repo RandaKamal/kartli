@@ -3,6 +3,7 @@
 import { auth } from "@/auth";
 import { revalidatePath } from "next/cache";
 import { getUserMembership } from "@/lib/kitchen";
+import { pool } from "@/lib/db";
 import {
   addDinnerItem,
   archiveDinner,
@@ -128,7 +129,22 @@ export async function updateDinnerItemAction(
   itemId: string,
   input: { isPurchased?: boolean; price?: number | null; name?: string }
 ): Promise<KitchenDinnerWithDetails[]> {
-  const { userId } = await requireMembership(kitchenId);
+  const { userId, membership } = await requireMembership(kitchenId);
+  if (input.name !== undefined) {
+    const dinner = await getDinnerById(kitchenId, dinnerId);
+    if (!dinner) throw new Error("Dinner not found.");
+    const isPrivileged = membership.role === "ADMIN" || dinner.created_by === userId;
+    if (!isPrivileged) {
+      const { rows } = await pool.query<{ added_by: string | null }>(
+        `SELECT added_by FROM kitchen_dinner_items WHERE id = $1 AND dinner_id = $2`,
+        [itemId, dinnerId]
+      );
+      if (rows.length === 0) throw new Error("Dinner item not found.");
+      if (rows[0].added_by !== userId) {
+        throw new Error("Only the organizer, an admin, or the person who added this item can rename it.");
+      }
+    }
+  }
   await updateDinnerItem({ kitchenId, dinnerId, itemId, userId, ...input });
   revalidatePath(`/kitchen/${kitchenId}`);
   return await getKitchenDinners(kitchenId);
@@ -139,7 +155,20 @@ export async function removeDinnerItemAction(
   dinnerId: string,
   itemId: string
 ): Promise<KitchenDinnerWithDetails[]> {
-  await requireMembership(kitchenId);
+  const { userId, membership } = await requireMembership(kitchenId);
+  const dinner = await getDinnerById(kitchenId, dinnerId);
+  if (!dinner) throw new Error("Dinner not found.");
+  const isPrivileged = membership.role === "ADMIN" || dinner.created_by === userId;
+  if (!isPrivileged) {
+    const { rows } = await pool.query<{ added_by: string | null }>(
+      `SELECT added_by FROM kitchen_dinner_items WHERE id = $1 AND dinner_id = $2`,
+      [itemId, dinnerId]
+    );
+    if (rows.length === 0) throw new Error("Dinner item not found.");
+    if (rows[0].added_by !== userId) {
+      throw new Error("Only the organizer, an admin, or the person who added this item can remove it.");
+    }
+  }
   await removeDinnerItem(kitchenId, dinnerId, itemId);
   revalidatePath(`/kitchen/${kitchenId}`);
   return await getKitchenDinners(kitchenId);

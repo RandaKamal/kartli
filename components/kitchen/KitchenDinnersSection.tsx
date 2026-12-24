@@ -1230,8 +1230,11 @@ function DinnerCard({
                                     {item.name}
                                   </span>
                                   {item.purchased_by_name && (
-                                    <span className="text-[10px] text-muted-foreground">
+                                    <span className="text-[10px] text-muted-foreground block truncate">
                                       {t.dinners.boughtBy.replace("{name}", item.purchased_by_name)}
+                                      {item.added_by_name && item.added_by !== item.purchased_by
+                                        ? ` · ${t.dinners.addedBy.replace("{name}", item.added_by_name)}`
+                                        : ""}
                                     </span>
                                   )}
                                 </div>
@@ -1265,6 +1268,17 @@ function DinnerCard({
                                       {formatCurrency(item.price, dinner.currency)}
                                     </span>
                                   )
+                                )}
+                                {isOpen && (isPrivileged || item.added_by === currentUserId) && (
+                                  <button
+                                    type="button"
+                                    disabled={isPending}
+                                    onClick={() => handleRemoveItem(item.id)}
+                                    className="h-7 w-6 rounded-md text-muted-foreground/45 hover:text-destructive hover:bg-destructive/10 flex items-center justify-center cursor-pointer"
+                                    aria-label={`Delete ${item.name}`}
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
                                 )}
                               </div>
                             </div>

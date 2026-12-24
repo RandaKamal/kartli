@@ -905,6 +905,7 @@ export const en = {
     itemsOpenCount: "{count} open",
     itemsBoughtCount: "{count} bought",
     editBoughtPrices: "Bought items & prices",
+    addedBy: "Added by {name}",
     modeDirect: "Smart Split",
     modeDirectDesc: "Fewest transfers directly between everyone who paid and owes.",
     modeOrganizer: "Organizer Settles",

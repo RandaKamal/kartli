@@ -907,6 +907,7 @@ export const de: typeof en = {
     itemsOpenCount: "{count} offen",
     itemsBoughtCount: "{count} gekauft",
     editBoughtPrices: "Gekauft & Preise",
+    addedBy: "Von {name}",
     modeDirect: "Smart-Split",
     modeDirectDesc: "So wenige Überweisungen wie möglich direkt zwischen allen Beteiligten.",
     modeOrganizer: "Organisator rechnet ab",
