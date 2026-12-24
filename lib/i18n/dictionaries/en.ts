@@ -16,6 +16,7 @@ export const en = {
     view: "View",
     retry: "Retry",
     openSourceGitHub: "Open Source on GitHub",
+    allRightsReserved: "All rights reserved.",
   },
   nav: {
     theme: "Theme",
@@ -63,6 +64,7 @@ export const en = {
       markSettled: "Mark as Settled",
     },
     markSettled: "Mark as Settled",
+    footerTagline: "Lean, email-free kitchen management.",
   },
   dashboard: {
     muteKitchen: "Mute notifications for this kitchen",
@@ -792,9 +794,9 @@ export const en = {
     },
   },
   whatsNew: {
-    navLabel: "What's New",
+    navLabel: "What's New?",
     eyebrow: "Changelog",
-    title: "What's New in kartli",
+    title: "What's New in kartli?",
     subtitle: "A timeline of major features and important fixes.",
     filterAll: "All",
     filterFeatures: "Features",
