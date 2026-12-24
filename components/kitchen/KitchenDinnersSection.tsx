@@ -237,7 +237,14 @@ export function KitchenDinnersSection({
     : 0;
 
   return (
-    <Card className="border border-border/70 bg-card rounded-xl p-4 sm:p-5 shadow-xs space-y-3">
+    <Card className="relative overflow-hidden border border-border/70 bg-card rounded-xl p-4 sm:p-5 shadow-xs space-y-3">
+      {/* Subtle -45deg BETA corner ribbon */}
+      <span
+        aria-label="Beta"
+        className="pointer-events-none select-none absolute top-[9px] -left-[22px] w-[72px] -rotate-45 bg-amber-500/15 border-y border-amber-500/30 text-amber-600 dark:text-amber-400 text-[8px] font-mono font-bold uppercase tracking-widest text-center py-[2px] leading-none"
+      >
+        beta
+      </span>
       {/* Expandable Section Header */}
       <div className="flex items-center justify-between gap-3">
         <button
