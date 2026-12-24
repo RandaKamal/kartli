@@ -604,6 +604,8 @@ function DinnerCard({
   // Local item add form
   const [newItemName, setNewItemName] = useState("");
   const [newItemPrice, setNewItemPrice] = useState("");
+  const [showMemberAddItem, setShowMemberAddItem] = useState(false);
+  const [showSplitDetails, setShowSplitDetails] = useState(false);
 
   // Local RSVP note draft
   const myRsvp = dinner.rsvps.find((r) => r.user_id === currentUserId);
@@ -1063,23 +1065,46 @@ function DinnerCard({
                 <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground font-semibold">
                   {t.dinners.itemsTitle}
                 </span>
-                <span className="text-[10px] text-muted-foreground/70 hidden sm:inline">
-                  · {t.dinners.itemsIsolatedHint}
-                </span>
+                {dinner.items.length > 0 && (
+                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-secondary text-muted-foreground border border-border/60 tabular-nums">
+                    {dinner.items.filter((i) => i.is_purchased).length}/{dinner.items.length}
+                  </span>
+                )}
               </div>
-              <span className="text-xs font-mono font-semibold text-foreground tabular-nums">
-                {t.dinners.totalSpent}: {formatCurrency(fromCents(plan.totalCents), dinner.currency)}
-              </span>
+              <div className="flex items-center gap-2.5">
+                {plan.totalCents > 0 && (
+                  <span className="text-xs font-mono font-semibold text-foreground tabular-nums">
+                    {formatCurrency(fromCents(plan.totalCents), dinner.currency)}
+                  </span>
+                )}
+                {isOpen && !isPrivileged && !showMemberAddItem && (
+                  <button
+                    type="button"
+                    onClick={() => setShowMemberAddItem(true)}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>{t.dinners.addItemBtn}</span>
+                  </button>
+                )}
+              </div>
             </div>
 
-            {isOpen && (
-              <form onSubmit={handleAddItem} className="flex items-center gap-2">
+            {isOpen && (isPrivileged || showMemberAddItem) && (
+              <form
+                onSubmit={(e) => {
+                  handleAddItem(e);
+                  if (!isPrivileged) setShowMemberAddItem(false);
+                }}
+                className="flex items-center gap-2"
+              >
                 <Input
                   value={newItemName}
                   onChange={(e) => setNewItemName(e.target.value)}
                   placeholder={t.dinners.addItemPlaceholder}
                   maxLength={255}
                   disabled={isPending}
+                  autoFocus={!isPrivileged && showMemberAddItem}
                   className="h-8 text-xs rounded-lg bg-background flex-1 min-w-0"
                 />
                 <Input
@@ -1099,14 +1124,33 @@ function DinnerCard({
                 >
                   {t.dinners.addItemBtn}
                 </Button>
+                {!isPrivileged && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMemberAddItem(false);
+                      setNewItemName("");
+                      setNewItemPrice("");
+                    }}
+                    className="h-8 w-7 rounded-lg text-muted-foreground hover:text-foreground flex items-center justify-center shrink-0 cursor-pointer"
+                    aria-label={t.dinners.cancel}
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </form>
             )}
 
             {dinner.items.length === 0 ? (
               <p className="text-xs text-muted-foreground">{t.dinners.noItemsYet}</p>
             ) : (
-              <div className="space-y-1.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {dinner.items.map((item) => {
+                  const canDeleteItem = isOpen && (isPrivileged || item.added_by === currentUserId);
+                  const canEditPrice =
+                    isOpen &&
+                    item.is_purchased &&
+                    (isPrivileged || item.purchased_by === currentUserId);
                   const priceValue =
                     priceDrafts[item.id] !== undefined
                       ? priceDrafts[item.id]
@@ -1118,10 +1162,10 @@ function DinnerCard({
                     <div
                       key={item.id}
                       className={cn(
-                        "flex items-center justify-between gap-2 p-2.5 rounded-lg border transition-colors",
+                        "flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border transition-colors min-h-[44px]",
                         item.is_purchased
                           ? "bg-emerald-500/[0.04] border-emerald-500/20"
-                          : "bg-card border-border/70"
+                          : "bg-secondary/30 border-border/70 hover:border-amber-500/35 hover:bg-amber-500/[0.04]"
                       )}
                     >
                       <button
@@ -1135,18 +1179,13 @@ function DinnerCard({
                             "w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors",
                             item.is_purchased
                               ? "bg-emerald-500 border-emerald-500 text-white"
-                              : "border-border bg-background"
+                              : "border-border/90 bg-background"
                           )}
                         >
                           {item.is_purchased && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <span
-                            className={cn(
-                              "text-xs font-medium block truncate",
-                              item.is_purchased ? "text-foreground" : "text-foreground"
-                            )}
-                          >
+                          <span className="text-xs font-semibold block truncate text-foreground">
                             {item.name}
                           </span>
                           {item.is_purchased && item.purchased_by_name && (
@@ -1158,8 +1197,19 @@ function DinnerCard({
                       </button>
 
                       <div className="flex items-center gap-1.5 shrink-0">
+                        {!item.is_purchased && isOpen && !isPrivileged && (
+                          <button
+                            type="button"
+                            disabled={isPending}
+                            onClick={() => handleToggleItemPurchased(item)}
+                            className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 hover:underline cursor-pointer px-1"
+                          >
+                            {t.dinners.shoppingMarkBought}
+                          </button>
+                        )}
+
                         {item.is_purchased &&
-                          (isOpen ? (
+                          (canEditPrice ? (
                             <Input
                               value={priceValue}
                               onChange={(e) =>
@@ -1172,7 +1222,7 @@ function DinnerCard({
                                   handleSaveItemPrice(item);
                                 }
                               }}
-                              placeholder="0,00"
+                              placeholder="0,00 €"
                               inputMode="decimal"
                               className="h-7 w-20 text-xs text-right font-mono rounded-md bg-background tabular-nums"
                               aria-label={`Price for ${item.name}`}
@@ -1185,12 +1235,12 @@ function DinnerCard({
                             )
                           ))}
 
-                        {isOpen && (
+                        {canDeleteItem && (
                           <button
                             type="button"
                             disabled={isPending}
                             onClick={() => handleRemoveItem(item.id)}
-                            className="h-7 w-7 rounded-md text-muted-foreground/50 hover:text-destructive hover:bg-destructive/10 flex items-center justify-center cursor-pointer"
+                            className="h-7 w-7 rounded-md text-muted-foreground/45 hover:text-destructive hover:bg-destructive/10 flex items-center justify-center cursor-pointer"
                             aria-label={`Delete ${item.name}`}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1203,261 +1253,328 @@ function DinnerCard({
               </div>
             )}
 
-            {isOpen && missingPriceItemsCount > 0 && (
+            {isOpen && isPrivileged && missingPriceItemsCount > 0 && (
               <p className="text-[11px] text-amber-600 dark:text-amber-400">
                 {t.dinners.missingPriceHint}
               </p>
             )}
           </div>
 
-          {/* 3. Cost Split & Settlements */}
-          <div className="space-y-3 pt-3 border-t border-border/60">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-3.5 h-3.5 text-primary" />
-                <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground font-semibold">
-                  {t.dinners.splitTitle}
-                </span>
-                {plan.totalHeadcount > 0 && plan.totalCents > 0 && (
-                  <span className="text-[11px] text-muted-foreground tabular-nums">
-                    · {formatCurrency(fromCents(plan.totalCents / plan.totalHeadcount), dinner.currency)} /{" "}
-                    {t.dinners.perPerson.toLowerCase()}
+          {/* 3. Cost Split & Settlements
+               - OPEN + non-organizer: hidden when 0€; compact 1-line summary (expandable) once expenses exist.
+               - OPEN + organizer/admin: compact hint when 0€; full controls once expenses exist.
+               - SETTLED / ARCHIVED: always show transfer checklist + optional breakdown toggle. */}
+          {(() => {
+            const myBreakdown = plan.participants.find((p) => p.userId === currentUserId);
+            const showFullSplit =
+              !isOpen ||
+              (isPrivileged && plan.totalCents > 0) ||
+              (plan.totalCents > 0 && showSplitDetails);
+
+            if (isOpen && plan.totalCents === 0) {
+              if (!isPrivileged) return null;
+              return (
+                <div className="pt-3 border-t border-border/60 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Sparkles className="w-3 h-3 text-muted-foreground/70" />
+                    <span>{t.dinners.cannotSettleNoExpenses}</span>
                   </span>
-                )}
-              </div>
-
-              {isOpen && (
-                <div className="inline-flex rounded-lg border border-border/70 bg-secondary/40 p-0.5 self-start sm:self-auto">
-                  <button
-                    type="button"
-                    onClick={() => setPreviewMode("DIRECT")}
-                    className={cn(
-                      "h-7 px-2.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer",
-                      previewMode === "DIRECT"
-                        ? "bg-card text-foreground shadow-2xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    {t.dinners.modeDirect}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPreviewMode("ORGANIZER_PAYS")}
-                    className={cn(
-                      "h-7 px-2.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer",
-                      previewMode === "ORGANIZER_PAYS"
-                        ? "bg-card text-foreground shadow-2xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    {t.dinners.modeOrganizer}
-                  </button>
                 </div>
-              )}
-            </div>
+              );
+            }
 
-            {plan.unattributedCents > 0 && (
-              <p className="text-[11px] text-amber-600 dark:text-amber-400">
-                {t.dinners.unattributedWarning.replace(
-                  "{amount}",
-                  formatCurrency(fromCents(plan.unattributedCents), dinner.currency)
-                )}
-              </p>
-            )}
+            if (isOpen && !isPrivileged && !showSplitDetails) {
+              return (
+                <button
+                  type="button"
+                  onClick={() => setShowSplitDetails(true)}
+                  className="w-full pt-3 border-t border-border/60 flex items-center justify-between gap-3 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-primary" />
+                    <span className="font-medium text-foreground">
+                      {t.dinners.totalSpent}:{" "}
+                      <span className="font-mono tabular-nums">
+                        {formatCurrency(fromCents(plan.totalCents), dinner.currency)}
+                      </span>
+                    </span>
+                    {myBreakdown && myBreakdown.shareCents > 0 && (
+                      <span className="font-mono tabular-nums">
+                        · {t.dinners.share}:{" "}
+                        {formatCurrency(fromCents(myBreakdown.shareCents), dinner.currency)}
+                      </span>
+                    )}
+                  </span>
+                  <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                </button>
+              );
+            }
 
-            {/* Per-Person Breakdown */}
-            {plan.participants.length > 0 && (
-              <div className="rounded-lg border border-border/70 overflow-hidden bg-card">
-                <div className="divide-y divide-border/50">
-                  {plan.participants.map((p) => (
-                    <div
-                      key={p.userId}
-                      className="px-3 py-2 flex items-center justify-between gap-3 text-xs"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-semibold text-foreground">{p.name}</span>
-                          {p.headcount > 0 ? (
-                            <span className="text-[10px] font-mono px-1.5 py-0 rounded bg-secondary text-muted-foreground border border-border/60 tabular-nums">
-                              {p.headcount}×
-                            </span>
-                          ) : (
-                            <span className="text-[10px] text-muted-foreground">
-                              ({t.dinners.notGoing})
-                            </span>
-                          )}
-                        </div>
-                        {p.itemsBought.length > 0 && (
-                          <p className="text-[10px] text-muted-foreground truncate">
-                            {t.dinners.boughtItemsLabel}:{" "}
-                            {p.itemsBought.map((i) => i.name).join(", ")}
-                          </p>
-                        )}
-                      </div>
+            if (!showFullSplit) return null;
 
-                      <div className="flex items-center gap-3 shrink-0 font-mono text-[11px] tabular-nums">
-                        <div className="hidden sm:block text-right text-muted-foreground">
-                          <div>{t.dinners.paid}: {formatCurrency(fromCents(p.paidCents), dinner.currency)}</div>
-                          <div>{t.dinners.share}: {formatCurrency(fromCents(p.shareCents), dinner.currency)}</div>
-                        </div>
-                        <span
+            return (
+              <div className="space-y-3 pt-3 border-t border-border/60">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-3.5 h-3.5 text-primary" />
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground font-semibold">
+                      {t.dinners.splitTitle}
+                    </span>
+                    {plan.totalHeadcount > 0 && plan.totalCents > 0 && (
+                      <span className="text-[11px] text-muted-foreground tabular-nums">
+                        · {formatCurrency(fromCents(plan.totalCents / plan.totalHeadcount), dinner.currency)} /{" "}
+                        {t.dinners.perPerson.toLowerCase()}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 self-start sm:self-auto">
+                    {isOpen && isPrivileged && (
+                      <div className="inline-flex rounded-lg border border-border/70 bg-secondary/40 p-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewMode("DIRECT")}
                           className={cn(
-                            "font-semibold min-w-[64px] text-right",
-                            p.netCents > 0
-                              ? "text-emerald-600 dark:text-emerald-400"
-                              : p.netCents < 0
-                              ? "text-amber-600 dark:text-amber-400"
-                              : "text-muted-foreground"
+                            "h-7 px-2.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer",
+                            previewMode === "DIRECT"
+                              ? "bg-card text-foreground shadow-2xs"
+                              : "text-muted-foreground hover:text-foreground"
                           )}
                         >
-                          {p.netCents > 0 ? "+" : ""}
-                          {formatCurrency(fromCents(p.netCents), dinner.currency)}
-                        </span>
+                          {t.dinners.modeDirect}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewMode("ORGANIZER_PAYS")}
+                          className={cn(
+                            "h-7 px-2.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer",
+                            previewMode === "ORGANIZER_PAYS"
+                              ? "bg-card text-foreground shadow-2xs"
+                              : "text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          {t.dinners.modeOrganizer}
+                        </button>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+                    )}
 
-            {/* Transfers: Preview (when OPEN) vs Persisted Checklist (when SETTLED/ARCHIVED) */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-medium text-muted-foreground">
-                  {t.dinners.settlementPlan}
-                  {isOpen ? ` (${t.dinners.settlementPreview})` : ""}
-                </span>
-
-                {isOpen && isPrivileged && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={handleSettle}
-                    disabled={isPending || !plan.canSettle}
-                    className="h-8 px-3 text-xs rounded-lg cursor-pointer"
-                  >
-                    {t.dinners.finalizeSplit}
-                  </Button>
-                )}
-
-                {isSettled && isPrivileged && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={handleReopen}
-                    disabled={isPending}
-                    className="h-7 px-2.5 text-xs rounded-lg cursor-pointer gap-1"
-                  >
-                    <RotateCcw className="w-3 h-3" />
-                    {t.dinners.reopenDinner}
-                  </Button>
-                )}
-              </div>
-
-              {isOpen ? (
-                !plan.canSettle ? (
-                  <p className="text-xs text-muted-foreground">
-                    {plan.cannotSettleReason === "NO_ATTENDEES"
-                      ? t.dinners.cannotSettleNoAttendees
-                      : t.dinners.cannotSettleNoExpenses}
-                  </p>
-                ) : plan.transfers.length === 0 ? (
-                  <p className="text-xs text-emerald-600 dark:text-emerald-400">
-                    {t.dinners.noTransfersNeeded}
-                  </p>
-                ) : (
-                  <div className="space-y-1.5">
-                    {plan.transfers.map((tr, idx) => (
-                      <div
-                        key={`${tr.fromUserId}-${tr.toUserId}-${idx}`}
-                        className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-dashed border-border/80 bg-card/70 text-xs"
+                    {isOpen && !isPrivileged && (
+                      <button
+                        type="button"
+                        onClick={() => setShowSplitDetails(false)}
+                        className="text-muted-foreground hover:text-foreground p-1 cursor-pointer"
+                        aria-label="Collapse split details"
                       >
-                        <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-                          <span className="font-semibold text-foreground">{tr.fromName}</span>
-                          <ArrowRight className="w-3 h-3 text-muted-foreground shrink-0" />
-                          <span className="font-semibold text-foreground">{tr.toName}</span>
-                        </div>
-                        <span className="font-mono font-semibold text-foreground tabular-nums shrink-0">
-                          {formatCurrency(fromCents(tr.amountCents), dinner.currency)}
-                        </span>
-                      </div>
-                    ))}
+                        <ChevronUp className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
-                )
-              ) : dinner.settlements.length === 0 ? (
-                <p className="text-xs text-emerald-600 dark:text-emerald-400">
-                  {t.dinners.noTransfersNeeded}
-                </p>
-              ) : (
-                <div className="space-y-1.5">
-                  {dinner.settlements.map((s) => {
-                    const canToggle =
-                      isPrivileged ||
-                      s.from_user_id === currentUserId ||
-                      s.to_user_id === currentUserId;
-                    return (
-                      <div
-                        key={s.id}
-                        className={cn(
-                          "flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-xs transition-colors",
-                          s.is_paid
-                            ? "bg-emerald-500/[0.06] border-emerald-500/25 opacity-80"
-                            : "bg-card border-border/70"
-                        )}
-                      >
-                        <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-                          <span className={cn("font-semibold", s.is_paid && "line-through")}>
-                            {s.from_user_name || "Member"}
-                          </span>
-                          <ArrowRight className="w-3 h-3 text-muted-foreground shrink-0" />
-                          <span className={cn("font-semibold", s.is_paid && "line-through")}>
-                            {s.to_user_name || "Member"}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="font-mono font-semibold tabular-nums">
-                            {formatCurrency(s.amount, dinner.currency)}
-                          </span>
-                          {canToggle ? (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant={s.is_paid ? "outline" : "secondary"}
-                              disabled={isPending}
-                              onClick={() => handleTogglePaid(s.id, !s.is_paid)}
+                </div>
+
+                {plan.unattributedCents > 0 && (
+                  <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                    {t.dinners.unattributedWarning.replace(
+                      "{amount}",
+                      formatCurrency(fromCents(plan.unattributedCents), dinner.currency)
+                    )}
+                  </p>
+                )}
+
+                {/* Per-Person Breakdown */}
+                {plan.participants.length > 0 && (
+                  <div className="rounded-lg border border-border/70 overflow-hidden bg-card">
+                    <div className="divide-y divide-border/50">
+                      {plan.participants.map((p) => (
+                        <div
+                          key={p.userId}
+                          className="px-3 py-2 flex items-center justify-between gap-3 text-xs"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-semibold text-foreground">{p.name}</span>
+                              {p.headcount > 0 ? (
+                                <span className="text-[10px] font-mono px-1.5 py-0 rounded bg-secondary text-muted-foreground border border-border/60 tabular-nums">
+                                  {p.headcount}×
+                                </span>
+                              ) : (
+                                <span className="text-[10px] text-muted-foreground">
+                                  ({t.dinners.notGoing})
+                                </span>
+                              )}
+                            </div>
+                            {p.itemsBought.length > 0 && (
+                              <p className="text-[10px] text-muted-foreground truncate">
+                                {t.dinners.boughtItemsLabel}:{" "}
+                                {p.itemsBought.map((i) => i.name).join(", ")}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-3 shrink-0 font-mono text-[11px] tabular-nums">
+                            <div className="hidden sm:block text-right text-muted-foreground">
+                              <div>{t.dinners.paid}: {formatCurrency(fromCents(p.paidCents), dinner.currency)}</div>
+                              <div>{t.dinners.share}: {formatCurrency(fromCents(p.shareCents), dinner.currency)}</div>
+                            </div>
+                            <span
                               className={cn(
-                                "h-7 px-2.5 text-[11px] rounded-md cursor-pointer",
-                                s.is_paid && "text-emerald-600 border-emerald-500/30"
+                                "font-semibold min-w-[64px] text-right",
+                                p.netCents > 0
+                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  : p.netCents < 0
+                                  ? "text-amber-600 dark:text-amber-400"
+                                  : "text-muted-foreground"
                               )}
                             >
-                              {s.is_paid ? (
-                                <>
-                                  <Check className="w-3 h-3 mr-1" />
-                                  {t.dinners.paidBadge}
-                                </>
-                              ) : (
-                                t.dinners.markPaid
-                              )}
-                            </Button>
-                          ) : (
-                            s.is_paid && (
-                              <Badge
-                                variant="outline"
-                                className="text-[10px] px-1.5 py-0 text-emerald-600 border-emerald-500/30"
-                              >
-                                {t.dinners.paidBadge}
-                              </Badge>
-                            )
-                          )}
+                              {p.netCents > 0 ? "+" : ""}
+                              {formatCurrency(fromCents(p.netCents), dinner.currency)}
+                            </span>
+                          </div>
                         </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Transfers: Preview (when OPEN) vs Persisted Checklist (when SETTLED/ARCHIVED) */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-medium text-muted-foreground">
+                      {t.dinners.settlementPlan}
+                      {isOpen ? ` (${t.dinners.settlementPreview})` : ""}
+                    </span>
+
+                    {isOpen && isPrivileged && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={handleSettle}
+                        disabled={isPending || !plan.canSettle}
+                        className="h-8 px-3 text-xs rounded-lg cursor-pointer"
+                      >
+                        {t.dinners.finalizeSplit}
+                      </Button>
+                    )}
+
+                    {isSettled && isPrivileged && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={handleReopen}
+                        disabled={isPending}
+                        className="h-7 px-2.5 text-xs rounded-lg cursor-pointer gap-1"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        {t.dinners.reopenDinner}
+                      </Button>
+                    )}
+                  </div>
+
+                  {isOpen ? (
+                    !plan.canSettle ? (
+                      <p className="text-xs text-muted-foreground">
+                        {plan.cannotSettleReason === "NO_ATTENDEES"
+                          ? t.dinners.cannotSettleNoAttendees
+                          : t.dinners.cannotSettleNoExpenses}
+                      </p>
+                    ) : plan.transfers.length === 0 ? (
+                      <p className="text-xs text-emerald-600 dark:text-emerald-400">
+                        {t.dinners.noTransfersNeeded}
+                      </p>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {plan.transfers.map((tr, idx) => (
+                          <div
+                            key={`${tr.fromUserId}-${tr.toUserId}-${idx}`}
+                            className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-dashed border-border/80 bg-card/70 text-xs"
+                          >
+                            <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                              <span className="font-semibold text-foreground">{tr.fromName}</span>
+                              <ArrowRight className="w-3 h-3 text-muted-foreground shrink-0" />
+                              <span className="font-semibold text-foreground">{tr.toName}</span>
+                            </div>
+                            <span className="font-mono font-semibold text-foreground tabular-nums shrink-0">
+                              {formatCurrency(fromCents(tr.amountCents), dinner.currency)}
+                            </span>
+                          </div>
+                        ))}
                       </div>
-                    );
-                  })}
+                    )
+                  ) : dinner.settlements.length === 0 ? (
+                    <p className="text-xs text-emerald-600 dark:text-emerald-400">
+                      {t.dinners.noTransfersNeeded}
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {dinner.settlements.map((s) => {
+                        const canToggle =
+                          isPrivileged ||
+                          s.from_user_id === currentUserId ||
+                          s.to_user_id === currentUserId;
+                        return (
+                          <div
+                            key={s.id}
+                            className={cn(
+                              "flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-xs transition-colors",
+                              s.is_paid
+                                ? "bg-emerald-500/[0.06] border-emerald-500/25 opacity-80"
+                                : "bg-card border-border/70"
+                            )}
+                          >
+                            <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                              <span className={cn("font-semibold", s.is_paid && "line-through")}>
+                                {s.from_user_name || "Member"}
+                              </span>
+                              <ArrowRight className="w-3 h-3 text-muted-foreground shrink-0" />
+                              <span className={cn("font-semibold", s.is_paid && "line-through")}>
+                                {s.to_user_name || "Member"}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="font-mono font-semibold tabular-nums">
+                                {formatCurrency(s.amount, dinner.currency)}
+                              </span>
+                              {canToggle ? (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant={s.is_paid ? "outline" : "secondary"}
+                                  disabled={isPending}
+                                  onClick={() => handleTogglePaid(s.id, !s.is_paid)}
+                                  className={cn(
+                                    "h-7 px-2.5 text-[11px] rounded-md cursor-pointer",
+                                    s.is_paid && "text-emerald-600 border-emerald-500/30"
+                                  )}
+                                >
+                                  {s.is_paid ? (
+                                    <>
+                                      <Check className="w-3 h-3 mr-1" />
+                                      {t.dinners.paidBadge}
+                                    </>
+                                  ) : (
+                                    t.dinners.markPaid
+                                  )}
+                                </Button>
+                              ) : (
+                                s.is_paid && (
+                                  <Badge
+                                    variant="outline"
+                                    className="text-[10px] px-1.5 py-0 text-emerald-600 border-emerald-500/30"
+                                  >
+                                    {t.dinners.paidBadge}
+                                  </Badge>
+                                )
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          </div>
+              </div>
+            );
+          })()}
         </div>
       )}
     </div>
