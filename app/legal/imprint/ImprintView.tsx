@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Scale, Mail, MapPin, User, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Scale, User, ShieldCheck } from "lucide-react";
 import { useTranslation } from "@/lib/i18n";
 import { Card } from "@/components/ui/card";
 
@@ -58,33 +58,6 @@ export function ImprintView() {
                 ? "kartli ist ein Open-Source-Projekt für WG-Küchen- und Haushaltsverwaltung."
                 : "kartli is an open-source platform for flatshare kitchen and household management."}
             </p>
-          </div>
-        </Card>
-
-        {/* Kontakt */}
-        <Card className="p-6 sm:p-8 rounded-2xl border-border/80 bg-card/60 backdrop-blur space-y-4">
-          <div className="flex items-center gap-2 text-foreground font-semibold text-base sm:text-lg">
-            <Mail className="w-5 h-5 text-primary" />
-            <h2>{t.legal.sections.contact}</h2>
-          </div>
-          <div className="text-sm text-muted-foreground space-y-2 leading-relaxed">
-            <div className="bg-muted/40 p-4 rounded-xl border border-border/50 font-mono text-xs text-foreground/90 space-y-1">
-              <p>
-                <span className="text-muted-foreground">E-Mail: </span>
-                <span className="text-foreground font-semibold">[contact@example.com / support@kartli.app]</span>
-              </p>
-              <p>
-                <span className="text-muted-foreground">Webseite: </span>
-                <a
-                  href="https://github.com/randakamal/kartli"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-primary hover:underline"
-                >
-                  https://github.com/randakamal/kartli
-                </a>
-              </p>
-            </div>
           </div>
         </Card>
 
