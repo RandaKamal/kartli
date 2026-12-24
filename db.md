@@ -31,6 +31,7 @@ Stores registered user credentials, profile preferences, and account metadata.
 | `notify_restock` | `BOOLEAN` | `NOT NULL`, `DEFAULT true` | Push alert when a pantry item is marked out of stock. |
 | `notify_checkout` | `BOOLEAN` | `NOT NULL`, `DEFAULT true` | Push alerts for new checkouts (admins) and settled refunds. |
 | `notify_members` | `BOOLEAN` | `NOT NULL`, `DEFAULT false` | Push alert when someone claims an invite and joins a kitchen. |
+| `session_version` | `INTEGER` | `NOT NULL`, `DEFAULT 1` | Incremented on password reset/change or sign-out-all to invalidate older JWTs. |
 
 * **Indexes**:
   * `users_pkey` UNIQUE (`id`)
@@ -219,6 +220,158 @@ Web Push API notification subscriptions per user.
 
 ---
 
+### `user_passkeys`
+Stores registered WebAuthn passkeys per user for passwordless sign-in.
+
+| Column | Type | Constraints & Defaults | Description |
+|---|---|---|---|
+| `id` | `UUID` | **PK**, `DEFAULT gen_random_uuid()` | Primary key. |
+| `user_id` | `UUID` | `NOT NULL`, **FK -> `users.id` (ON DELETE CASCADE)** | Owner of the passkey. |
+| `credential_id` | `TEXT` | `NOT NULL`, **UNIQUE** (`user_passkeys_credential_id_key`) | Base64URL WebAuthn credential identifier. |
+| `public_key` | `TEXT` | `NOT NULL` | COSE public key bytes stored as text. |
+| `counter` | `BIGINT` | `NOT NULL`, `DEFAULT 0` | WebAuthn signature counter for replay protection. |
+| `transports` | `TEXT[]` | Nullable | Optional authenticator transport hints (e.g., `internal`, `hybrid`). |
+| `device_name` | `TEXT` | Nullable | Optional user-friendly device label. |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT now()` | Registration timestamp. |
+| `last_used_at` | `TIMESTAMPTZ` | Nullable | Timestamp of last successful sign-in with this passkey. |
+
+* **Foreign Keys**:
+  * `user_passkeys_user_id_fkey`: `FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE`
+* **Indexes**:
+  * `user_passkeys_pkey` UNIQUE (`id`)
+  * `user_passkeys_credential_id_key` UNIQUE (`credential_id`)
+  * `idx_user_passkeys_user_id` (`user_id`)
+
+---
+
+### `password_reset_tokens`
+Single-use, 15-minute SHA-256 hashed password reset links issued by kitchen admins (with co-verification audit trail).
+
+| Column | Type | Constraints & Defaults | Description |
+|---|---|---|---|
+| `id` | `UUID` | **PK**, `DEFAULT gen_random_uuid()` | Primary key. |
+| `user_id` | `UUID` | `NOT NULL`, **FK -> `users.id` (ON DELETE CASCADE)** | Target user whose password can be reset. |
+| `kitchen_id` | `UUID` | `NOT NULL`, **FK -> `kitchens.id` (ON DELETE CASCADE)** | Kitchen context from which the reset was initiated. |
+| `created_by_admin_id` | `UUID` | Nullable, **FK -> `users.id` (ON DELETE SET NULL)** | Kitchen admin who created the reset token. |
+| `token_hash` | `TEXT` | `NOT NULL`, **UNIQUE** (`password_reset_tokens_token_hash_key`) | SHA-256 hash of the one-time reset token. |
+| `requires_second_kitchen_check` | `BOOLEAN` | `NOT NULL`, `DEFAULT false` | Flag when the target user belongs to multiple kitchens and needs co-verification. |
+| `expires_at` | `TIMESTAMPTZ` | `NOT NULL` | Expiration timestamp (15 minutes after creation). |
+| `used_at` | `TIMESTAMPTZ` | Nullable | Consumption timestamp (`NULL` while unused). |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT now()` | Creation timestamp. |
+
+* **Foreign Keys**:
+  * `password_reset_tokens_user_id_fkey`: `FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE`
+  * `password_reset_tokens_kitchen_id_fkey`: `FOREIGN KEY ("kitchen_id") REFERENCES "kitchens"("id") ON DELETE CASCADE`
+  * `password_reset_tokens_created_by_admin_id_fkey`: `FOREIGN KEY ("created_by_admin_id") REFERENCES "users"("id") ON DELETE SET NULL`
+* **Indexes**:
+  * `password_reset_tokens_pkey` UNIQUE (`id`)
+  * `password_reset_tokens_token_hash_key` UNIQUE (`token_hash`)
+  * `idx_password_reset_tokens_user_created` (`user_id`, `created_at DESC`)
+  * `idx_password_reset_tokens_expires` (`expires_at`) WHERE `used_at IS NULL`
+
+---
+
+### `kitchen_dinners`
+Küchenessen / group dinner events within a kitchen. Completely isolated from regular pantry staples, shopping lists, and receipt checkouts.
+
+| Column | Type | Constraints & Defaults | Description |
+|---|---|---|---|
+| `id` | `UUID` | **PK**, `DEFAULT gen_random_uuid()` | Primary key. |
+| `kitchen_id` | `UUID` | `NOT NULL`, **FK -> `kitchens.id` (ON DELETE CASCADE)** | Associated kitchen. |
+| `created_by` | `UUID` | Nullable, **FK -> `users.id` (ON DELETE SET NULL)** | Organizer who created the dinner. |
+| `title` | `VARCHAR(255)` | `NOT NULL` | Custom dinner name (e.g., `"Friday Pizza Night"`). |
+| `description` | `TEXT` | Nullable | Optional description of the plan or menu. |
+| `event_date` | `TIMESTAMPTZ` | Nullable | Optional event date/time (prepared for future Terminkalender integration). |
+| `currency` | `VARCHAR(3)` | `NOT NULL`, `DEFAULT 'EUR'` | ISO-4217 currency code for all item prices and settlements in this dinner. |
+| `status` | `TEXT` | `NOT NULL`, `DEFAULT 'OPEN'`, `CHECK (status IN ('OPEN', 'SETTLED', 'ARCHIVED'))` | Lifecycle state of the event. |
+| `settlement_mode` | `TEXT` | `NOT NULL`, `DEFAULT 'DIRECT'`, `CHECK (settlement_mode IN ('DIRECT', 'ORGANIZER_PAYS'))` | Cost-split algorithm (`'DIRECT'` minimum-cash-flow vs `'ORGANIZER_PAYS'` central netting). |
+| `settled_at` | `TIMESTAMPTZ` | Nullable | Timestamp when the cost split was finalized. |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT now()` | Creation timestamp. |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT now()` | Last update timestamp. |
+
+* **Foreign Keys**:
+  * `kitchen_dinners_kitchen_id_fkey`: `FOREIGN KEY ("kitchen_id") REFERENCES "kitchens"("id") ON DELETE CASCADE`
+  * `kitchen_dinners_created_by_fkey`: `FOREIGN KEY ("created_by") REFERENCES "users"("id") ON DELETE SET NULL`
+* **Indexes**:
+  * `kitchen_dinners_pkey` UNIQUE (`id`)
+  * `idx_kitchen_dinners_kitchen_status` (`kitchen_id`, `status`, `event_date`)
+
+---
+
+### `kitchen_dinner_rsvps`
+Tracks which kitchen members are attending a Küchenessen event and how many plus-ones they bring (weighted into cost splitting as `1 + plus_ones`).
+
+| Column | Type | Constraints & Defaults | Description |
+|---|---|---|---|
+| `id` | `UUID` | **PK**, `DEFAULT gen_random_uuid()` | Primary key. |
+| `dinner_id` | `UUID` | `NOT NULL`, **FK -> `kitchen_dinners.id` (ON DELETE CASCADE)** | Associated dinner event. |
+| `user_id` | `UUID` | `NOT NULL`, **FK -> `users.id` (ON DELETE CASCADE)** | Responding kitchen member. |
+| `status` | `TEXT` | `NOT NULL`, `DEFAULT 'GOING'`, `CHECK (status IN ('GOING', 'NOT_GOING'))` | RSVP status. |
+| `plus_ones` | `INTEGER` | `NOT NULL`, `DEFAULT 0`, `CHECK (plus_ones >= 0 AND plus_ones <= 20)` | Additional guests brought by this member. |
+| `note` | `VARCHAR(255)` | Nullable | Optional short note (e.g., dietary note or ETA). |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT now()` | Last RSVP update timestamp. |
+
+* **Constraints & Indexes**:
+  * `kitchen_dinner_rsvps_pkey` UNIQUE (`id`)
+  * `unique_dinner_rsvp_user` UNIQUE (`dinner_id`, `user_id`)
+  * `idx_kitchen_dinner_rsvps_dinner` (`dinner_id`)
+* **Foreign Keys**:
+  * `kitchen_dinner_rsvps_dinner_id_fkey`: `FOREIGN KEY ("dinner_id") REFERENCES "kitchen_dinners"("id") ON DELETE CASCADE`
+  * `kitchen_dinner_rsvps_user_id_fkey`: `FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE`
+
+---
+
+### `kitchen_dinner_items`
+Isolated shopping list entries and purchased expenses for a single Küchenessen event.
+
+| Column | Type | Constraints & Defaults | Description |
+|---|---|---|---|
+| `id` | `UUID` | **PK**, `DEFAULT gen_random_uuid()` | Primary key. |
+| `dinner_id` | `UUID` | `NOT NULL`, **FK -> `kitchen_dinners.id` (ON DELETE CASCADE)** | Associated dinner event. |
+| `name` | `VARCHAR(255)` | `NOT NULL` | Item or expense name. |
+| `added_by` | `UUID` | Nullable, **FK -> `users.id` (ON DELETE SET NULL)** | Member who added the item. |
+| `is_purchased` | `BOOLEAN` | `NOT NULL`, `DEFAULT false` | Whether the item has been bought. |
+| `purchased_by` | `UUID` | Nullable, **FK -> `users.id` (ON DELETE SET NULL)** | Member who bought/paid for the item. |
+| `price` | `NUMERIC(10, 2)` | Nullable, `CHECK (price IS NULL OR price >= 0)` | Optional price paid for the item. |
+| `purchased_at` | `TIMESTAMPTZ` | Nullable | Timestamp when marked as purchased. |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT now()` | Creation timestamp. |
+
+* **Foreign Keys**:
+  * `kitchen_dinner_items_dinner_id_fkey`: `FOREIGN KEY ("dinner_id") REFERENCES "kitchen_dinners"("id") ON DELETE CASCADE`
+  * `kitchen_dinner_items_added_by_fkey`: `FOREIGN KEY ("added_by") REFERENCES "users"("id") ON DELETE SET NULL`
+  * `kitchen_dinner_items_purchased_by_fkey`: `FOREIGN KEY ("purchased_by") REFERENCES "users"("id") ON DELETE SET NULL`
+* **Indexes**:
+  * `kitchen_dinner_items_pkey` UNIQUE (`id`)
+  * `idx_kitchen_dinner_items_dinner_status` (`dinner_id`, `is_purchased`)
+
+---
+
+### `kitchen_dinner_settlements`
+Persisted payment transfers generated when a Küchenessen event is finalized.
+
+| Column | Type | Constraints & Defaults | Description |
+|---|---|---|---|
+| `id` | `UUID` | **PK**, `DEFAULT gen_random_uuid()` | Primary key. |
+| `dinner_id` | `UUID` | `NOT NULL`, **FK -> `kitchen_dinners.id` (ON DELETE CASCADE)** | Associated dinner event. |
+| `from_user_id` | `UUID` | Nullable, **FK -> `users.id` (ON DELETE SET NULL)** | Member who owes money. |
+| `to_user_id` | `UUID` | Nullable, **FK -> `users.id` (ON DELETE SET NULL)** | Member who should be paid. |
+| `amount` | `NUMERIC(10, 2)` | `NOT NULL`, `CHECK (amount > 0)` | Transfer amount in the dinner's currency. |
+| `is_paid` | `BOOLEAN` | `NOT NULL`, `DEFAULT false` | Whether this transfer has been settled. |
+| `paid_at` | `TIMESTAMPTZ` | Nullable | Timestamp when marked paid. |
+| `marked_paid_by` | `UUID` | Nullable, **FK -> `users.id` (ON DELETE SET NULL)** | User who toggled the paid status. |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT now()` | Creation timestamp. |
+
+* **Foreign Keys**:
+  * `kitchen_dinner_settlements_dinner_id_fkey`: `FOREIGN KEY ("dinner_id") REFERENCES "kitchen_dinners"("id") ON DELETE CASCADE`
+  * `kitchen_dinner_settlements_from_user_id_fkey`: `FOREIGN KEY ("from_user_id") REFERENCES "users"("id") ON DELETE SET NULL`
+  * `kitchen_dinner_settlements_to_user_id_fkey`: `FOREIGN KEY ("to_user_id") REFERENCES "users"("id") ON DELETE SET NULL`
+  * `kitchen_dinner_settlements_marked_paid_by_fkey`: `FOREIGN KEY ("marked_paid_by") REFERENCES "users"("id") ON DELETE SET NULL`
+* **Indexes**:
+  * `kitchen_dinner_settlements_pkey` UNIQUE (`id`)
+  * `idx_kitchen_dinner_settlements_dinner` (`dinner_id`)
+
+---
+
 ## 3. Neon Auth Tables (`neon_auth` Schema)
 
 Integrated Neon Auth provider tables for sessions, accounts, and organizations.
@@ -345,6 +498,21 @@ Integrated Neon Auth provider tables for sessions, accounts, and organizations.
 | `checkouts` | `user_id` | `users` | `id` | `ON DELETE SET NULL` |
 | `checkout_receipts` | `checkout_id` | `checkouts` | `id` | `ON DELETE CASCADE` |
 | `push_subscriptions` | `user_id` | `users` | `id` | `ON DELETE CASCADE` |
+| `user_passkeys` | `user_id` | `users` | `id` | `ON DELETE CASCADE` |
+| `password_reset_tokens` | `user_id` | `users` | `id` | `ON DELETE CASCADE` |
+| `password_reset_tokens` | `kitchen_id` | `kitchens` | `id` | `ON DELETE CASCADE` |
+| `password_reset_tokens` | `created_by_admin_id` | `users` | `id` | `ON DELETE SET NULL` |
+| `kitchen_dinners` | `kitchen_id` | `kitchens` | `id` | `ON DELETE CASCADE` |
+| `kitchen_dinners` | `created_by` | `users` | `id` | `ON DELETE SET NULL` |
+| `kitchen_dinner_rsvps` | `dinner_id` | `kitchen_dinners` | `id` | `ON DELETE CASCADE` |
+| `kitchen_dinner_rsvps` | `user_id` | `users` | `id` | `ON DELETE CASCADE` |
+| `kitchen_dinner_items` | `dinner_id` | `kitchen_dinners` | `id` | `ON DELETE CASCADE` |
+| `kitchen_dinner_items` | `added_by` | `users` | `id` | `ON DELETE SET NULL` |
+| `kitchen_dinner_items` | `purchased_by` | `users` | `id` | `ON DELETE SET NULL` |
+| `kitchen_dinner_settlements` | `dinner_id` | `kitchen_dinners` | `id` | `ON DELETE CASCADE` |
+| `kitchen_dinner_settlements` | `from_user_id` | `users` | `id` | `ON DELETE SET NULL` |
+| `kitchen_dinner_settlements` | `to_user_id` | `users` | `id` | `ON DELETE SET NULL` |
+| `kitchen_dinner_settlements` | `marked_paid_by` | `users` | `id` | `ON DELETE SET NULL` |
 | `neon_auth.account` | `userId` | `neon_auth.user` | `id` | `ON DELETE CASCADE` |
 | `neon_auth.invitation` | `inviterId` | `neon_auth.user` | `id` | `ON DELETE CASCADE` |
 | `neon_auth.invitation` | `organizationId` | `neon_auth.organization` | `id` | `ON DELETE CASCADE` |
