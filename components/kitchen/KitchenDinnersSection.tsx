@@ -34,7 +34,6 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogFooter,
 } from "@/components/ui/dialog";
 import {
   UtensilsCrossed,
@@ -45,6 +44,7 @@ import {
   Check,
   Trash2,
   Calendar,
+  Clock,
   Users,
   ArrowRight,
   RotateCcw,
@@ -53,6 +53,7 @@ import {
   Loader2,
   Sparkles,
   UserCheck,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -62,6 +63,9 @@ export interface KitchenDinnersSectionProps {
   currentUserId: string;
   isAdmin: boolean;
   preferredCurrency?: string;
+  onDinnersChange?: (dinners: KitchenDinnerWithDetails[]) => void;
+  focusDinnerId?: string | null;
+  onFocusDinnerHandled?: () => void;
 }
 
 function parsePriceInput(raw: string): number | null {
@@ -87,14 +91,17 @@ function formatEventDate(iso: string, locale: string): string {
   }
 }
 
-function toDatetimeLocalValue(iso: string | null): string {
-  if (!iso) return "";
+function splitIsoToDateAndTime(iso: string | null): { date: string; time: string } {
+  if (!iso) return { date: "", time: "" };
   try {
     const d = new Date(iso);
     const pad = (n: number) => String(n).padStart(2, "0");
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    return {
+      date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+      time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+    };
   } catch {
-    return "";
+    return { date: "", time: "" };
   }
 }
 
@@ -104,13 +111,18 @@ export function KitchenDinnersSection({
   currentUserId,
   isAdmin,
   preferredCurrency = "EUR",
+  onDinnersChange,
+  focusDinnerId,
+  onFocusDinnerHandled,
 }: KitchenDinnersSectionProps) {
   const { t, locale } = useTranslation();
   const router = useRouter();
   const [dinners, setDinners] = useState<KitchenDinnerWithDetails[]>(initialDinners);
-  const [isSectionExpanded, setIsSectionExpanded] = useState(false);
+  const [isSectionExpanded, setIsSectionExpanded] = useState(
+    Boolean(focusDinnerId)
+  );
   const [expandedDinnerId, setExpandedDinnerId] = useState<string | null>(
-    initialDinners.find((d) => d.status !== "ARCHIVED")?.id ?? null
+    focusDinnerId ?? initialDinners.find((d) => d.status !== "ARCHIVED")?.id ?? null
   );
   const [showArchived, setShowArchived] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -121,11 +133,25 @@ export function KitchenDinnersSection({
   const [formTitle, setFormTitle] = useState("");
   const [formDesc, setFormDesc] = useState("");
   const [formDate, setFormDate] = useState("");
+  const [formTime, setFormTime] = useState("");
   const [formMode, setFormMode] = useState<DinnerSettlementMode>("DIRECT");
+
+  const commitDinners = (updated: KitchenDinnerWithDetails[]) => {
+    setDinners(updated);
+    onDinnersChange?.(updated);
+  };
 
   useEffect(() => {
     setDinners(initialDinners);
   }, [initialDinners]);
+
+  useEffect(() => {
+    if (focusDinnerId) {
+      setIsSectionExpanded(true);
+      setExpandedDinnerId(focusDinnerId);
+      onFocusDinnerHandled?.();
+    }
+  }, [focusDinnerId, onFocusDinnerHandled]);
 
   const activeDinners = useMemo(
     () => dinners.filter((d) => d.status !== "ARCHIVED"),
@@ -141,15 +167,18 @@ export function KitchenDinnersSection({
     setFormTitle("");
     setFormDesc("");
     setFormDate("");
+    setFormTime("");
     setFormMode("DIRECT");
     setIsDialogOpen(true);
   };
 
   const openEditDialog = (dinner: KitchenDinnerWithDetails) => {
+    const parts = splitIsoToDateAndTime(dinner.event_date);
     setEditingDinner(dinner);
     setFormTitle(dinner.title);
     setFormDesc(dinner.description || "");
-    setFormDate(toDatetimeLocalValue(dinner.event_date));
+    setFormDate(parts.date);
+    setFormTime(parts.time);
     setFormMode(dinner.settlement_mode);
     setIsDialogOpen(true);
   };
@@ -159,7 +188,9 @@ export function KitchenDinnersSection({
     const title = formTitle.trim();
     if (!title) return;
 
-    const eventDateIso = formDate ? new Date(formDate).toISOString() : null;
+    const eventDateIso = formDate
+      ? new Date(`${formDate}T${formTime || "19:00"}`).toISOString()
+      : null;
 
     startTransition(async () => {
       try {
@@ -170,7 +201,7 @@ export function KitchenDinnersSection({
             eventDate: eventDateIso,
             settlementMode: formMode,
           });
-          setDinners(updated);
+          commitDinners(updated);
           toast.success(locale === "de" ? "Küchenessen aktualisiert" : "Dinner updated");
         } else {
           const updated = await createDinnerAction(kitchenId, {
@@ -180,7 +211,7 @@ export function KitchenDinnersSection({
             currency: preferredCurrency,
             settlementMode: formMode,
           });
-          setDinners(updated);
+          commitDinners(updated);
           setIsSectionExpanded(true);
           const newest = updated.find(
             (d) => !dinners.some((existing) => existing.id === d.id)
@@ -294,7 +325,7 @@ export function KitchenDinnersSection({
                   }
                   onEdit={() => openEditDialog(dinner)}
                   onDinnersUpdated={(updated) => {
-                    setDinners(updated);
+                    commitDinners(updated);
                     router.refresh();
                   }}
                 />
@@ -335,7 +366,7 @@ export function KitchenDinnersSection({
                       }
                       onEdit={() => openEditDialog(dinner)}
                       onDinnersUpdated={(updated) => {
-                        setDinners(updated);
+                        commitDinners(updated);
                         router.refresh();
                       }}
                     />
@@ -349,102 +380,183 @@ export function KitchenDinnersSection({
 
       {/* Create / Edit Dinner Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              {editingDinner ? t.dinners.edit : t.dinners.createTitle}
-            </DialogTitle>
-            <DialogDescription>{t.dinners.createDesc}</DialogDescription>
+        <DialogContent className="sm:max-w-[460px] p-0 gap-0">
+          <DialogHeader className="px-6 pt-6 pb-4 pr-12 border-b border-border/60 text-left space-y-1.5">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <UtensilsCrossed className="w-4 h-4" />
+              </div>
+              <DialogTitle className="text-base sm:text-lg font-bold tracking-tight">
+                {editingDinner ? t.dinners.edit : t.dinners.createTitle}
+              </DialogTitle>
+            </div>
+            <DialogDescription className="text-xs text-muted-foreground leading-relaxed pl-[42px]">
+              {t.dinners.createDesc}
+            </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleSaveDialog} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="dinner-title">{t.dinners.fieldTitle}</Label>
-              <Input
-                id="dinner-title"
-                value={formTitle}
-                onChange={(e) => setFormTitle(e.target.value)}
-                placeholder={t.dinners.fieldTitlePlaceholder}
-                maxLength={255}
-                required
-                className="rounded-lg"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="dinner-desc">{t.dinners.fieldDescription}</Label>
-              <textarea
-                id="dinner-desc"
-                value={formDesc}
-                onChange={(e) => setFormDesc(e.target.value)}
-                placeholder={t.dinners.fieldDescriptionPlaceholder}
-                rows={2}
-                maxLength={1000}
-                className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="dinner-date">{t.dinners.fieldDate}</Label>
-              <Input
-                id="dinner-date"
-                type="datetime-local"
-                value={formDate}
-                onChange={(e) => setFormDate(e.target.value)}
-                className="rounded-lg"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label>{t.dinners.fieldMode}</Label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setFormMode("DIRECT")}
-                  className={cn(
-                    "p-3 rounded-xl border text-left transition-colors cursor-pointer",
-                    formMode === "DIRECT"
-                      ? "border-primary bg-primary/10"
-                      : "border-border/70 bg-secondary/30 hover:bg-secondary/60"
-                  )}
+          <form onSubmit={handleSaveDialog} className="flex flex-col min-h-0 flex-1">
+            <div className="px-6 py-5 space-y-5 overflow-y-auto">
+              {/* Title */}
+              <div className="space-y-2">
+                <Label
+                  htmlFor="dinner-title"
+                  className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground"
                 >
-                  <p className="text-xs font-semibold text-foreground">{t.dinners.modeDirect}</p>
-                  <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
-                    {t.dinners.modeDirectDesc}
-                  </p>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFormMode("ORGANIZER_PAYS")}
-                  className={cn(
-                    "p-3 rounded-xl border text-left transition-colors cursor-pointer",
-                    formMode === "ORGANIZER_PAYS"
-                      ? "border-primary bg-primary/10"
-                      : "border-border/70 bg-secondary/30 hover:bg-secondary/60"
-                  )}
+                  {t.dinners.fieldTitle}
+                </Label>
+                <Input
+                  id="dinner-title"
+                  value={formTitle}
+                  onChange={(e) => setFormTitle(e.target.value)}
+                  placeholder={t.dinners.fieldTitlePlaceholder}
+                  maxLength={255}
+                  required
+                  autoFocus
+                  className="h-10 rounded-xl bg-secondary/40 border-border/80 text-sm focus-visible:ring-1 focus-visible:ring-primary/50 focus-visible:border-primary/60"
+                />
+              </div>
+
+              {/* Description */}
+              <div className="space-y-2">
+                <Label
+                  htmlFor="dinner-desc"
+                  className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground"
                 >
-                  <p className="text-xs font-semibold text-foreground">{t.dinners.modeOrganizer}</p>
-                  <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
-                    {t.dinners.modeOrganizerDesc}
-                  </p>
-                </button>
+                  {t.dinners.fieldDescription}
+                </Label>
+                <textarea
+                  id="dinner-desc"
+                  value={formDesc}
+                  onChange={(e) => setFormDesc(e.target.value)}
+                  placeholder={t.dinners.fieldDescriptionPlaceholder}
+                  rows={2}
+                  maxLength={1000}
+                  className="w-full rounded-xl border border-border/80 bg-secondary/40 px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/70 resize-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 focus-visible:border-primary/60 transition-colors"
+                />
+              </div>
+
+              {/* Split Date & Time */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label
+                    htmlFor="dinner-date"
+                    className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground"
+                  >
+                    {t.dinners.fieldDate}
+                  </Label>
+                  {(formDate || formTime) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFormDate("");
+                        setFormTime("");
+                      }}
+                      className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                      <span>{t.dinners.clearDate}</span>
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-[1fr_120px] gap-2.5">
+                  <div className="relative">
+                    <Calendar className="w-3.5 h-3.5 text-muted-foreground/70 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Input
+                      id="dinner-date"
+                      type="date"
+                      value={formDate}
+                      onChange={(e) => setFormDate(e.target.value)}
+                      className="h-10 pl-9 pr-3 rounded-xl bg-secondary/40 border-border/80 text-sm dark:[color-scheme:dark] focus-visible:ring-1 focus-visible:ring-primary/50 focus-visible:border-primary/60"
+                    />
+                  </div>
+                  <div className="relative">
+                    <Clock className="w-3.5 h-3.5 text-muted-foreground/70 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Input
+                      id="dinner-time"
+                      type="time"
+                      value={formTime}
+                      onChange={(e) => setFormTime(e.target.value)}
+                      disabled={!formDate}
+                      aria-label={t.dinners.fieldTime}
+                      className="h-10 pl-9 pr-2.5 rounded-xl bg-secondary/40 border-border/80 text-sm dark:[color-scheme:dark] disabled:opacity-45 focus-visible:ring-1 focus-visible:ring-primary/50 focus-visible:border-primary/60"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Settlement Mode Cards */}
+              <div className="space-y-2">
+                <Label className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                  {t.dinners.fieldMode}
+                </Label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {(
+                    [
+                      {
+                        mode: "DIRECT" as const,
+                        title: t.dinners.modeDirect,
+                        desc: t.dinners.modeDirectDesc,
+                      },
+                      {
+                        mode: "ORGANIZER_PAYS" as const,
+                        title: t.dinners.modeOrganizer,
+                        desc: t.dinners.modeOrganizerDesc,
+                      },
+                    ]
+                  ).map((opt) => {
+                    const active = formMode === opt.mode;
+                    return (
+                      <button
+                        key={opt.mode}
+                        type="button"
+                        onClick={() => setFormMode(opt.mode)}
+                        className={cn(
+                          "p-3.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col gap-1",
+                          active
+                            ? "border-primary/60 bg-primary/[0.08] ring-1 ring-primary/20"
+                            : "border-border/70 bg-secondary/30 hover:bg-secondary/60 hover:border-border"
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-foreground">
+                            {opt.title}
+                          </span>
+                          <span
+                            className={cn(
+                              "w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition-colors",
+                              active
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : "border-border/90 bg-background/50"
+                            )}
+                          >
+                            {active && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-muted-foreground leading-relaxed">
+                          {opt.desc}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
-            <DialogFooter className="gap-2 sm:gap-0">
+            <div className="px-6 py-4 border-t border-border/60 bg-secondary/20 flex items-center justify-end gap-2.5">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => setIsDialogOpen(false)}
                 disabled={isPending}
-                className="rounded-lg cursor-pointer"
+                className="h-9 px-4 rounded-xl text-xs font-medium border-border/70 cursor-pointer"
               >
                 {t.dinners.cancel}
               </Button>
               <Button
                 type="submit"
                 disabled={isPending || !formTitle.trim()}
-                className="rounded-lg cursor-pointer"
+                className="h-9 px-4 rounded-xl text-xs font-semibold cursor-pointer"
               >
                 {isPending ? (
                   <>
@@ -457,7 +569,7 @@ export function KitchenDinnersSection({
                   t.dinners.createSubmit
                 )}
               </Button>
-            </DialogFooter>
+            </div>
           </form>
         </DialogContent>
       </Dialog>
