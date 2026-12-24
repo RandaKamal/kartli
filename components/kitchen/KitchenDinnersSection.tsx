@@ -53,6 +53,7 @@ import {
   Loader2,
   Sparkles,
   UserCheck,
+  ShoppingCart,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -66,6 +67,7 @@ export interface KitchenDinnersSectionProps {
   onDinnersChange?: (dinners: KitchenDinnerWithDetails[]) => void;
   focusDinnerId?: string | null;
   onFocusDinnerHandled?: () => void;
+  onOpenShopping?: () => void;
 }
 
 function parsePriceInput(raw: string): number | null {
@@ -114,6 +116,7 @@ export function KitchenDinnersSection({
   onDinnersChange,
   focusDinnerId,
   onFocusDinnerHandled,
+  onOpenShopping,
 }: KitchenDinnersSectionProps) {
   const { t, locale } = useTranslation();
   const router = useRouter();
@@ -328,6 +331,7 @@ export function KitchenDinnersSection({
                     commitDinners(updated);
                     router.refresh();
                   }}
+                  onOpenShopping={onOpenShopping}
                 />
               ))}
             </div>
@@ -369,6 +373,7 @@ export function KitchenDinnersSection({
                         commitDinners(updated);
                         router.refresh();
                       }}
+                      onOpenShopping={onOpenShopping}
                     />
                   ))}
                 </div>
@@ -586,6 +591,7 @@ interface DinnerCardProps {
   onToggleExpand: () => void;
   onEdit: () => void;
   onDinnersUpdated: (dinners: KitchenDinnerWithDetails[]) => void;
+  onOpenShopping?: () => void;
 }
 
 function DinnerCard({
@@ -597,6 +603,7 @@ function DinnerCard({
   onToggleExpand,
   onEdit,
   onDinnersUpdated,
+  onOpenShopping,
 }: DinnerCardProps) {
   const { t, locale } = useTranslation();
   const [isPending, startTransition] = useTransition();
@@ -604,7 +611,8 @@ function DinnerCard({
   // Local item add form
   const [newItemName, setNewItemName] = useState("");
   const [newItemPrice, setNewItemPrice] = useState("");
-  const [showMemberAddItem, setShowMemberAddItem] = useState(false);
+  const [showAddItem, setShowAddItem] = useState(false);
+  const [showBoughtItems, setShowBoughtItems] = useState(false);
   const [showSplitDetails, setShowSplitDetails] = useState(false);
 
   // Local RSVP note draft
@@ -1058,207 +1066,221 @@ function DinnerCard({
             )}
           </div>
 
-          {/* 2. Isolated Dinner Shopping List */}
-          <div className="space-y-2.5 pt-3 border-t border-border/60">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground font-semibold">
-                  {t.dinners.itemsTitle}
-                </span>
-                {dinner.items.length > 0 && (
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-secondary text-muted-foreground border border-border/60 tabular-nums">
-                    {dinner.items.filter((i) => i.is_purchased).length}/{dinner.items.length}
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-2.5">
-                {plan.totalCents > 0 && (
-                  <span className="text-xs font-mono font-semibold text-foreground tabular-nums">
-                    {formatCurrency(fromCents(plan.totalCents), dinner.currency)}
-                  </span>
-                )}
-                {isOpen && !isPrivileged && !showMemberAddItem && (
-                  <button
-                    type="button"
-                    onClick={() => setShowMemberAddItem(true)}
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                  >
-                    <Plus className="w-3 h-3" />
-                    <span>{t.dinners.addItemBtn}</span>
-                  </button>
-                )}
-              </div>
-            </div>
+          {/* 2. Compact Shopping Summary Bar (unbought list lives in the Shopping tab) */}
+          {(() => {
+            const openItems = dinner.items.filter((i) => !i.is_purchased);
+            const boughtItems = dinner.items.filter((i) => i.is_purchased);
 
-            {isOpen && (isPrivileged || showMemberAddItem) && (
-              <form
-                onSubmit={(e) => {
-                  handleAddItem(e);
-                  if (!isPrivileged) setShowMemberAddItem(false);
-                }}
-                className="flex items-center gap-2"
-              >
-                <Input
-                  value={newItemName}
-                  onChange={(e) => setNewItemName(e.target.value)}
-                  placeholder={t.dinners.addItemPlaceholder}
-                  maxLength={255}
-                  disabled={isPending}
-                  autoFocus={!isPrivileged && showMemberAddItem}
-                  className="h-8 text-xs rounded-lg bg-background flex-1 min-w-0"
-                />
-                <Input
-                  value={newItemPrice}
-                  onChange={(e) => setNewItemPrice(e.target.value)}
-                  placeholder={t.dinners.addPricePlaceholder}
-                  inputMode="decimal"
-                  disabled={isPending}
-                  className="h-8 text-xs rounded-lg bg-background w-24 shrink-0 tabular-nums"
-                />
-                <Button
-                  type="submit"
-                  size="sm"
-                  variant="secondary"
-                  disabled={isPending || !newItemName.trim()}
-                  className="h-8 px-3 text-xs rounded-lg shrink-0 cursor-pointer"
-                >
-                  {t.dinners.addItemBtn}
-                </Button>
-                {!isPrivileged && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowMemberAddItem(false);
-                      setNewItemName("");
-                      setNewItemPrice("");
-                    }}
-                    className="h-8 w-7 rounded-lg text-muted-foreground hover:text-foreground flex items-center justify-center shrink-0 cursor-pointer"
-                    aria-label={t.dinners.cancel}
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </form>
-            )}
-
-            {dinner.items.length === 0 ? (
-              <p className="text-xs text-muted-foreground">{t.dinners.noItemsYet}</p>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {dinner.items.map((item) => {
-                  const canDeleteItem = isOpen && (isPrivileged || item.added_by === currentUserId);
-                  const canEditPrice =
-                    isOpen &&
-                    item.is_purchased &&
-                    (isPrivileged || item.purchased_by === currentUserId);
-                  const priceValue =
-                    priceDrafts[item.id] !== undefined
-                      ? priceDrafts[item.id]
-                      : item.price !== null
-                      ? String(item.price).replace(".", ",")
-                      : "";
-
-                  return (
-                    <div
-                      key={item.id}
-                      className={cn(
-                        "flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border transition-colors min-h-[44px]",
-                        item.is_purchased
-                          ? "bg-emerald-500/[0.04] border-emerald-500/20"
-                          : "bg-secondary/30 border-border/70 hover:border-amber-500/35 hover:bg-amber-500/[0.04]"
-                      )}
-                    >
-                      <button
-                        type="button"
-                        disabled={!isOpen || isPending}
-                        onClick={() => handleToggleItemPurchased(item)}
-                        className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer disabled:cursor-default"
-                      >
-                        <span
-                          className={cn(
-                            "w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors",
-                            item.is_purchased
-                              ? "bg-emerald-500 border-emerald-500 text-white"
-                              : "border-border/90 bg-background"
-                          )}
+            return (
+              <div className="space-y-2.5 pt-3 border-t border-border/60">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground min-w-0">
+                    <ShoppingCart className="w-3.5 h-3.5 text-amber-500/80 shrink-0" />
+                    <span className="tabular-nums">
+                      {t.dinners.itemsOpenCount.replace("{count}", String(openItems.length))}
+                    </span>
+                    {boughtItems.length > 0 && (
+                      <>
+                        <span className="opacity-40">·</span>
+                        <button
+                          type="button"
+                          onClick={() => setShowBoughtItems((prev) => !prev)}
+                          className="inline-flex items-center gap-1 hover:text-foreground transition-colors cursor-pointer tabular-nums"
                         >
-                          {item.is_purchased && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <span className="text-xs font-semibold block truncate text-foreground">
-                            {item.name}
+                          <span>
+                            {t.dinners.itemsBoughtCount.replace(
+                              "{count}",
+                              String(boughtItems.length)
+                            )}
                           </span>
-                          {item.is_purchased && item.purchased_by_name && (
-                            <span className="text-[10px] text-muted-foreground">
-                              {t.dinners.boughtBy.replace("{name}", item.purchased_by_name)}
-                            </span>
-                          )}
-                        </div>
-                      </button>
-
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        {!item.is_purchased && isOpen && !isPrivileged && (
-                          <button
-                            type="button"
-                            disabled={isPending}
-                            onClick={() => handleToggleItemPurchased(item)}
-                            className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 hover:underline cursor-pointer px-1"
-                          >
-                            {t.dinners.shoppingMarkBought}
-                          </button>
-                        )}
-
-                        {item.is_purchased &&
-                          (canEditPrice ? (
-                            <Input
-                              value={priceValue}
-                              onChange={(e) =>
-                                setPriceDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
-                              }
-                              onBlur={() => handleSaveItemPrice(item)}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                  e.preventDefault();
-                                  handleSaveItemPrice(item);
-                                }
-                              }}
-                              placeholder="0,00 €"
-                              inputMode="decimal"
-                              className="h-7 w-20 text-xs text-right font-mono rounded-md bg-background tabular-nums"
-                              aria-label={`Price for ${item.name}`}
-                            />
+                          {showBoughtItems ? (
+                            <ChevronUp className="w-3 h-3" />
                           ) : (
-                            item.price !== null && (
-                              <span className="text-xs font-mono font-semibold text-foreground tabular-nums px-1">
-                                {formatCurrency(item.price, dinner.currency)}
-                              </span>
-                            )
-                          ))}
+                            <ChevronDown className="w-3 h-3" />
+                          )}
+                        </button>
+                      </>
+                    )}
+                    {plan.totalCents > 0 && (
+                      <>
+                        <span className="opacity-40">·</span>
+                        <span className="font-mono font-semibold text-foreground tabular-nums">
+                          {formatCurrency(fromCents(plan.totalCents), dinner.currency)}
+                        </span>
+                      </>
+                    )}
+                  </div>
 
-                        {canDeleteItem && (
-                          <button
-                            type="button"
-                            disabled={isPending}
-                            onClick={() => handleRemoveItem(item.id)}
-                            className="h-7 w-7 rounded-md text-muted-foreground/45 hover:text-destructive hover:bg-destructive/10 flex items-center justify-center cursor-pointer"
-                            aria-label={`Delete ${item.name}`}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {isOpen && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setShowAddItem((prev) => !prev)}
+                        className="h-7 px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground rounded-lg cursor-pointer gap-1"
+                      >
+                        <Plus className="w-3 h-3" />
+                        <span>{t.dinners.addItemBtn}</span>
+                      </Button>
+                    )}
+                    {openItems.length > 0 && onOpenShopping && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={onOpenShopping}
+                        className="h-7 px-2.5 text-[11px] font-medium rounded-lg border-amber-500/30 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 cursor-pointer gap-1"
+                      >
+                        <span>{t.dinners.openInShopping}</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {isOpen && showAddItem && (
+                  <form
+                    onSubmit={(e) => {
+                      handleAddItem(e);
+                      setShowAddItem(false);
+                    }}
+                    className="flex items-center gap-2"
+                  >
+                    <Input
+                      value={newItemName}
+                      onChange={(e) => setNewItemName(e.target.value)}
+                      placeholder={t.dinners.addItemPlaceholder}
+                      maxLength={255}
+                      disabled={isPending}
+                      autoFocus
+                      className="h-8 text-xs rounded-lg bg-background flex-1 min-w-0"
+                    />
+                    <Input
+                      value={newItemPrice}
+                      onChange={(e) => setNewItemPrice(e.target.value)}
+                      placeholder={t.dinners.addPricePlaceholder}
+                      inputMode="decimal"
+                      disabled={isPending}
+                      className="h-8 text-xs rounded-lg bg-background w-24 shrink-0 tabular-nums"
+                    />
+                    <Button
+                      type="submit"
+                      size="sm"
+                      variant="secondary"
+                      disabled={isPending || !newItemName.trim()}
+                      className="h-8 px-3 text-xs rounded-lg shrink-0 cursor-pointer"
+                    >
+                      {t.dinners.addItemBtn}
+                    </Button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAddItem(false);
+                        setNewItemName("");
+                        setNewItemPrice("");
+                      }}
+                      className="h-8 w-7 rounded-lg text-muted-foreground hover:text-foreground flex items-center justify-center shrink-0 cursor-pointer"
+                      aria-label={t.dinners.cancel}
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </form>
+                )}
+
+                {/* Bought items & price editor (collapsible, only shown when toggled or organizer has unpriced bought items) */}
+                {boughtItems.length > 0 &&
+                  (showBoughtItems || (isOpen && isPrivileged && missingPriceItemsCount > 0)) && (
+                    <div className="space-y-1.5">
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
+                        {t.dinners.editBoughtPrices}
+                      </span>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                        {boughtItems.map((item) => {
+                          const canEditPrice =
+                            isOpen &&
+                            (isPrivileged || item.purchased_by === currentUserId);
+                          const canUndo =
+                            isOpen &&
+                            (isPrivileged || item.purchased_by === currentUserId);
+                          const priceValue =
+                            priceDrafts[item.id] !== undefined
+                              ? priceDrafts[item.id]
+                              : item.price !== null
+                              ? String(item.price).replace(".", ",")
+                              : "";
+
+                          return (
+                            <div
+                              key={item.id}
+                              className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border bg-emerald-500/[0.04] border-emerald-500/20"
+                            >
+                              <button
+                                type="button"
+                                disabled={!canUndo || isPending}
+                                onClick={() => handleToggleItemPurchased(item)}
+                                className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer disabled:cursor-default"
+                                title={canUndo ? t.dinners.cancel : undefined}
+                              >
+                                <span className="w-4 h-4 rounded bg-emerald-500 text-white flex items-center justify-center shrink-0">
+                                  <Check className="w-3 h-3 stroke-[3]" />
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                  <span className="text-xs font-medium block truncate text-foreground">
+                                    {item.name}
+                                  </span>
+                                  {item.purchased_by_name && (
+                                    <span className="text-[10px] text-muted-foreground">
+                                      {t.dinners.boughtBy.replace("{name}", item.purchased_by_name)}
+                                    </span>
+                                  )}
+                                </div>
+                              </button>
+
+                              <div className="flex items-center gap-1 shrink-0">
+                                {canEditPrice ? (
+                                  <Input
+                                    value={priceValue}
+                                    onChange={(e) =>
+                                      setPriceDrafts((prev) => ({
+                                        ...prev,
+                                        [item.id]: e.target.value,
+                                      }))
+                                    }
+                                    onBlur={() => handleSaveItemPrice(item)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter") {
+                                        e.preventDefault();
+                                        handleSaveItemPrice(item);
+                                      }
+                                    }}
+                                    placeholder="0,00 €"
+                                    inputMode="decimal"
+                                    className="h-7 w-20 text-xs text-right font-mono rounded-md bg-background tabular-nums"
+                                    aria-label={`Price for ${item.name}`}
+                                  />
+                                ) : (
+                                  item.price !== null && (
+                                    <span className="text-xs font-mono font-semibold text-foreground tabular-nums px-1">
+                                      {formatCurrency(item.price, dinner.currency)}
+                                    </span>
+                                  )
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
+                      {isOpen && isPrivileged && missingPriceItemsCount > 0 && (
+                        <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                          {t.dinners.missingPriceHint}
+                        </p>
+                      )}
                     </div>
-                  );
-                })}
+                  )}
               </div>
-            )}
-
-            {isOpen && isPrivileged && missingPriceItemsCount > 0 && (
-              <p className="text-[11px] text-amber-600 dark:text-amber-400">
-                {t.dinners.missingPriceHint}
-              </p>
-            )}
-          </div>
+            );
+          })()}
 
           {/* 3. Cost Split & Settlements
                - OPEN + non-organizer: hidden when 0€; compact 1-line summary (expandable) once expenses exist.

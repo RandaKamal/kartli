@@ -635,6 +635,7 @@ export function KitchenSpaceView({
               onDinnersChange={setLocalDinners}
               focusDinnerId={focusDinnerId}
               onFocusDinnerHandled={() => setFocusDinnerId(null)}
+              onOpenShopping={() => handleModeChange("supermarket")}
             />
 
             {/* ADMIN-ONLY SETTLEMENTS BANNER */}
