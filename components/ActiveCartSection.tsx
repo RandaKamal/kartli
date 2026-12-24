@@ -585,7 +585,14 @@ export function ActiveCartSection({
         };
 
         return (
-          <Card className="border border-amber-500/25 bg-card rounded-xl p-4 sm:p-5 shadow-xs space-y-3">
+          <Card className="relative overflow-hidden border border-amber-500/25 bg-card rounded-xl p-4 sm:p-5 shadow-xs space-y-3">
+            {/* Subtle -45deg BETA corner ribbon */}
+            <span
+              aria-label="Beta"
+              className="pointer-events-none select-none absolute top-[9px] -left-[22px] w-[72px] -rotate-45 bg-amber-500/15 border-y border-amber-500/30 text-amber-600 dark:text-amber-400 text-[8px] font-mono font-bold uppercase tracking-widest text-center py-[2px] leading-none"
+            >
+              beta
+            </span>
             <div className="flex items-center justify-between gap-3 pb-3 border-b border-border/60">
               <div className="flex items-center gap-2 min-w-0">
                 <div className="w-6 h-6 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
