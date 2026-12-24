@@ -12,6 +12,7 @@ export default function robots(): MetadataRoute.Robots {
           "/login",
           "/register",
           "/invite/",
+          "/whats-new",
           "/legal/imprint",
           "/legal/privacy",
         ],

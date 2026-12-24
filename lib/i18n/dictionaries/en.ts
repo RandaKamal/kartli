@@ -791,6 +791,17 @@ export const en = {
       hosting: "Server Hosting & Security",
     },
   },
+  whatsNew: {
+    navLabel: "What's New",
+    eyebrow: "Changelog",
+    title: "What's New in kartli",
+    subtitle: "A timeline of major features and important fixes.",
+    filterAll: "All",
+    filterFeatures: "Features",
+    filterFixes: "Fixes",
+    badgeFeature: "Feature",
+    badgeFix: "Fix",
+  },
   settings: {
     modalTitle: "User Settings",
     modalSubtitle: "Manage your credentials, password, and privacy settings.",

@@ -793,6 +793,17 @@ export const de: typeof en = {
       hosting: "Server-Hosting & Sicherheit",
     },
   },
+  whatsNew: {
+    navLabel: "Was ist neu",
+    eyebrow: "Änderungsprotokoll",
+    title: "Was ist neu in kartli",
+    subtitle: "Eine Zeitleiste mit großen Features und wichtigen Fixes.",
+    filterAll: "Alle",
+    filterFeatures: "Features",
+    filterFixes: "Fixes",
+    badgeFeature: "Feature",
+    badgeFix: "Fix",
+  },
   settings: {
     modalTitle: "Benutzereinstellungen",
     modalSubtitle: "Verwalte deine Zugangsdaten, Passwort und Datenschutzeinstellungen.",

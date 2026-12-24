@@ -23,6 +23,13 @@ export function SiteFooter() {
         <p>© {new Date().getFullYear()} kartli. All rights reserved.</p>
         <div className="flex flex-wrap items-center justify-center gap-4 text-xs">
           <Link
+            href="/whats-new"
+            className="hover:text-foreground transition-colors underline-offset-4 hover:underline"
+          >
+            {t.whatsNew.navLabel}
+          </Link>
+          <span className="text-border/60">·</span>
+          <Link
             href="/legal/imprint"
             className="hover:text-foreground transition-colors underline-offset-4 hover:underline"
           >
