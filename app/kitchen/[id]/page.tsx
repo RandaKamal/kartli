@@ -6,13 +6,10 @@ import {
   getUserMembership,
   getKitchenMembersWithUsers,
 } from "@/lib/kitchen";
-import {
-  getPantryItems,
-  getShoppingListItems,
-  getKitchenCheckoutCounts,
-} from "@/lib/pantry";
+import { getPantryItems, getShoppingListItems, getKitchenCheckoutCounts } from "@/lib/pantry";
 import { getUserHasCompletedTour } from "@/lib/auth-service";
 import { getKitchenStats } from "@/lib/actions/stats";
+import { getKitchenDinners } from "@/lib/dinner";
 import { KitchenSpaceView } from "@/components/KitchenSpaceView";
 
 export default async function KitchenPage({
@@ -45,6 +42,7 @@ export default async function KitchenPage({
     members,
     hasCompletedTour,
     checkoutCounts,
+    dinners,
   ] = await Promise.all([
     getUserMembership(id, session.user.id),
     getKitchenById(id),
@@ -56,6 +54,10 @@ export default async function KitchenPage({
     getKitchenMembersWithUsers(id),
     getUserHasCompletedTour(session.user.id),
     getKitchenCheckoutCounts(id).catch(() => ({ pending: 0, total: 0 })),
+    getKitchenDinners(id).catch((err) => {
+      console.error("Failed to load kitchen dinners:", err);
+      return [];
+    }),
   ]);
 
   if (!membership) {
@@ -88,6 +90,7 @@ export default async function KitchenPage({
       initialTab={initialTab}
       pendingKitchenCheckoutsCount={checkoutCounts.pending}
       totalKitchenCheckoutsCount={checkoutCounts.total}
+      dinners={dinners}
     />
   );
 }

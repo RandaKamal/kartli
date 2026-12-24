@@ -10,7 +10,8 @@ import {
   moveAllNeededToCartAction,
   duplicateShoppingListItemAction,
 } from "@/app/actions/pantry";
-import type { ShoppingListItem, KitchenSpaceType, PantryItem } from "@/types";
+import type { ShoppingListItem, KitchenSpaceType, PantryItem, KitchenDinnerWithDetails } from "@/types";
+import { KitchenDinnersSection } from "@/components/kitchen/KitchenDinnersSection";
 import { getSpaceTerminology } from "@/lib/spaceTerminology";
 import { capitalize } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n";
@@ -40,7 +41,10 @@ export interface ActiveCartSectionProps {
   kitchenId: string;
   items: ShoppingListItem[];
   pantryItems?: PantryItem[];
+  dinners?: KitchenDinnerWithDetails[];
   currentUserId: string;
+  isAdmin?: boolean;
+  preferredCurrency?: string;
   spaceType?: KitchenSpaceType;
   onSwitchTab?: (tab: string) => void;
   onItemReturnedToList?: (item: ShoppingListItem) => void;
@@ -56,7 +60,10 @@ export function ActiveCartSection({
   kitchenId,
   items,
   pantryItems = [],
+  dinners = [],
   currentUserId,
+  isAdmin = false,
+  preferredCurrency = "EUR",
   spaceType = "FLATSHARE",
   onSwitchTab,
   onItemReturnedToList,
@@ -477,6 +484,15 @@ export function ActiveCartSection({
           </div>
         )}
       </Card>
+
+      {/* 1b. EXPANDABLE KÜCHENESSEN / GROUP DINNERS SECTION (isolated from regular list) */}
+      <KitchenDinnersSection
+        kitchenId={kitchenId}
+        dinners={dinners}
+        currentUserId={currentUserId}
+        isAdmin={isAdmin}
+        preferredCurrency={preferredCurrency}
+      />
 
       {/* 2. ACTIVE SHOPPING CHECKLIST WORKSPACE */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

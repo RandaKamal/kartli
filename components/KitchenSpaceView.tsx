@@ -10,6 +10,7 @@ import type {
   PantryItem,
   ShoppingListItem,
   KitchenSpaceType,
+  KitchenDinnerWithDetails,
 } from "@/types";
 import { getSpaceTerminology } from "@/lib/spaceTerminology";
 import {
@@ -82,6 +83,7 @@ export interface KitchenSpaceViewProps {
   pendingKitchenCheckoutsCount?: number;
   /** Kitchen-wide checkout history size, excluding declined checkouts. */
   totalKitchenCheckoutsCount?: number;
+  dinners?: KitchenDinnerWithDetails[];
 }
 
 function getSpaceIcon(spaceType?: string) {
@@ -126,6 +128,8 @@ export function KitchenSpaceView({
   initialPulseStats,
   pendingKitchenCheckoutsCount = 0,
   totalKitchenCheckoutsCount = 0,
+  dinners = [],
+  preferredCurrency = "EUR",
 }: KitchenSpaceViewProps) {
   const { t, locale } = useTranslation();
   const router = useRouter();
@@ -667,7 +671,10 @@ export function KitchenSpaceView({
               kitchenId={initialKitchen.id}
               items={localShoppingListItems}
               pantryItems={localPantryItems}
+              dinners={dinners}
               currentUserId={currentUserId}
+              isAdmin={isAdmin}
+              preferredCurrency={preferredCurrency}
               spaceType={initialKitchen.space_type}
               onSwitchTab={(tab) => {
                 if (tab === "kitchen") handleModeChange("board");
