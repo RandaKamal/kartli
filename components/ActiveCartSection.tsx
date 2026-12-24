@@ -10,7 +10,12 @@ import {
   moveAllNeededToCartAction,
   duplicateShoppingListItemAction,
 } from "@/app/actions/pantry";
-import type { ShoppingListItem, KitchenSpaceType, PantryItem } from "@/types";
+import type { ShoppingListItem, KitchenSpaceType, PantryItem, KitchenDinnerWithDetails } from "@/types";
+import {
+  addDinnerItemAction,
+  updateDinnerItemAction,
+  removeDinnerItemAction,
+} from "@/app/actions/dinner";
 import { getSpaceTerminology } from "@/lib/spaceTerminology";
 import { capitalize } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n";
@@ -29,6 +34,9 @@ import {
   Loader2,
   Search,
   X,
+  UtensilsCrossed,
+  ArrowUpRight,
+  Pencil,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -40,7 +48,12 @@ export interface ActiveCartSectionProps {
   kitchenId: string;
   items: ShoppingListItem[];
   pantryItems?: PantryItem[];
+  dinners?: KitchenDinnerWithDetails[];
+  onDinnersChange?: (dinners: KitchenDinnerWithDetails[]) => void;
+  onOpenDinner?: (dinnerId: string) => void;
   currentUserId: string;
+  isAdmin?: boolean;
+  preferredCurrency?: string;
   spaceType?: KitchenSpaceType;
   onSwitchTab?: (tab: string) => void;
   onItemReturnedToList?: (item: ShoppingListItem) => void;
@@ -56,7 +69,12 @@ export function ActiveCartSection({
   kitchenId,
   items,
   pantryItems = [],
+  dinners = [],
+  onDinnersChange,
+  onOpenDinner,
   currentUserId,
+  isAdmin = false,
+  preferredCurrency = "EUR",
   spaceType = "FLATSHARE",
   onSwitchTab,
   onItemReturnedToList,
@@ -75,6 +93,9 @@ export function ActiveCartSection({
   const [stapleSearch, setStapleSearch] = useState("");
   const [oneOffName, setOneOffName] = useState("");
   const [isAddingOneOff, setIsAddingOneOff] = useState(false);
+  const [editingDinnerItemId, setEditingDinnerItemId] = useState<string | null>(null);
+  const [editingDinnerItemName, setEditingDinnerItemName] = useState("");
+  const [dinnerItemDrafts, setDinnerItemDrafts] = useState<Record<string, string>>({});
 
   const terminology = getSpaceTerminology(spaceType);
 
@@ -477,6 +498,311 @@ export function ActiveCartSection({
           </div>
         )}
       </Card>
+
+      {/* 1b. GROUP DINNER SHOPPING LIST (home for adding/checking/editing dinner items) */}
+      {(() => {
+        const openDinners = dinners
+          .filter((d) => d.status === "OPEN")
+          .map((d) => ({
+            dinner: d,
+            unbought: d.items.filter((i) => !i.is_purchased),
+          }));
+
+        if (openDinners.length === 0) return null;
+
+        const totalUnboughtCount = openDinners.reduce(
+          (sum, entry) => sum + entry.unbought.length,
+          0
+        );
+
+        const handleAddDinnerItem = (dinnerId: string, e: React.FormEvent) => {
+          e.preventDefault();
+          const name = (dinnerItemDrafts[dinnerId] || "").trim();
+          if (!name) return;
+          startTransition(async () => {
+            try {
+              const updated = await addDinnerItemAction(kitchenId, dinnerId, { name });
+              setDinnerItemDrafts((prev) => ({ ...prev, [dinnerId]: "" }));
+              onDinnersChange?.(updated);
+              router.refresh();
+            } catch (err: any) {
+              toast.error(err?.message || "Failed to add item.");
+            }
+          });
+        };
+
+        const handleMarkDinnerItemBought = (
+          dinnerId: string,
+          dinnerTitle: string,
+          itemId: string,
+          itemName: string
+        ) => {
+          startTransition(async () => {
+            try {
+              const updated = await updateDinnerItemAction(kitchenId, dinnerId, itemId, {
+                isPurchased: true,
+              });
+              onDinnersChange?.(updated);
+              router.refresh();
+              toast.success(
+                t.dinners.shoppingMarkedBoughtToast
+                  .replace("{item}", itemName)
+                  .replace("{dinner}", dinnerTitle)
+              );
+            } catch (err: any) {
+              toast.error(err?.message || "Failed to mark item as bought.");
+            }
+          });
+        };
+
+        const handleRemoveDinnerItem = (dinnerId: string, itemId: string) => {
+          startTransition(async () => {
+            try {
+              const updated = await removeDinnerItemAction(kitchenId, dinnerId, itemId);
+              onDinnersChange?.(updated);
+              router.refresh();
+            } catch (err: any) {
+              toast.error(err?.message || "Failed to remove item.");
+            }
+          });
+        };
+
+        const handleSaveDinnerItemName = (dinnerId: string, itemId: string, originalName: string) => {
+          const trimmed = editingDinnerItemName.trim();
+          setEditingDinnerItemId(null);
+          if (!trimmed || trimmed === originalName) return;
+          startTransition(async () => {
+            try {
+              const updated = await updateDinnerItemAction(kitchenId, dinnerId, itemId, {
+                name: trimmed,
+              });
+              onDinnersChange?.(updated);
+              router.refresh();
+            } catch (err: any) {
+              toast.error(err?.message || "Failed to rename item.");
+            }
+          });
+        };
+
+        return (
+          <Card className="relative overflow-hidden border border-amber-500/25 bg-card rounded-xl p-4 sm:p-5 shadow-xs space-y-3">
+            {/* Subtle -45deg BETA corner ribbon */}
+            <span
+              aria-label="Beta"
+              className="pointer-events-none select-none absolute top-[9px] -left-[22px] w-[72px] -rotate-45 bg-amber-500/15 border-y border-amber-500/30 text-amber-600 dark:text-amber-400 text-[8px] font-mono font-bold uppercase tracking-widest text-center py-[2px] leading-none"
+            >
+              beta
+            </span>
+            <div className="flex items-center justify-between gap-3 pb-3 border-b border-border/60">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-6 h-6 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <UtensilsCrossed className="w-3.5 h-3.5" />
+                </div>
+                <h3 className="text-sm sm:text-base font-semibold text-foreground tracking-tight truncate">
+                  {t.dinners.shoppingSectionTitle}
+                </h3>
+                <span className="text-[10px] font-mono font-medium px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20 tabular-nums">
+                  {totalUnboughtCount}
+                </span>
+              </div>
+              <span className="text-[11px] text-muted-foreground hidden sm:inline shrink-0">
+                {t.dinners.shoppingSectionSubtitle}
+              </span>
+            </div>
+
+            <div className="space-y-4">
+              {openDinners.map(({ dinner, unbought }) => {
+                const isDinnerPrivileged = isAdmin || dinner.created_by === currentUserId;
+                const draftName = dinnerItemDrafts[dinner.id] || "";
+
+                return (
+                  <div key={dinner.id} className="space-y-2">
+                    <div className="flex items-center justify-between gap-2 px-0.5">
+                      <span className="text-xs font-semibold text-foreground truncate">
+                        {dinner.title}
+                      </span>
+                      {onOpenDinner && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenDinner(dinner.id)}
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
+                        >
+                          <span>{t.dinners.shoppingManage}</span>
+                          <ArrowUpRight className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+
+                    <form
+                      onSubmit={(e) => handleAddDinnerItem(dinner.id, e)}
+                      className="flex items-center gap-2"
+                    >
+                      <div className="relative flex-1 min-w-0">
+                        <Plus className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
+                        <Input
+                          value={draftName}
+                          onChange={(e) =>
+                            setDinnerItemDrafts((prev) => ({
+                              ...prev,
+                              [dinner.id]: e.target.value,
+                            }))
+                          }
+                          placeholder={t.dinners.addItemPlaceholder}
+                          disabled={isPending}
+                          maxLength={255}
+                          className="h-8 pl-8 pr-3 text-xs rounded-lg bg-secondary/30 border-border/70"
+                        />
+                      </div>
+                      <Button
+                        type="submit"
+                        size="sm"
+                        variant="secondary"
+                        disabled={isPending || !draftName.trim()}
+                        className="h-8 rounded-lg px-3 text-xs font-medium shrink-0 cursor-pointer"
+                      >
+                        {t.dinners.addItemBtn}
+                      </Button>
+                    </form>
+
+                    {unbought.length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {unbought.map((item) => {
+                        const canManageItem =
+                          isDinnerPrivileged || item.added_by === currentUserId;
+                        const isEditing = editingDinnerItemId === item.id;
+                        const showAddedBy =
+                          item.added_by_name &&
+                          (isDinnerPrivileged || item.added_by !== dinner.created_by);
+
+                        return (
+                          <div
+                            key={item.id}
+                            className="group flex items-center justify-between gap-2 p-2.5 sm:p-3 rounded-xl border border-border/70 bg-secondary/30 hover:bg-amber-500/[0.05] hover:border-amber-500/35 transition-all"
+                          >
+                            {isEditing ? (
+                              <form
+                                onSubmit={(e) => {
+                                  e.preventDefault();
+                                  handleSaveDinnerItemName(dinner.id, item.id, item.name);
+                                }}
+                                className="flex items-center gap-1.5 flex-1 min-w-0"
+                              >
+                                <Input
+                                  value={editingDinnerItemName}
+                                  onChange={(e) => setEditingDinnerItemName(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Escape") setEditingDinnerItemId(null);
+                                  }}
+                                  autoFocus
+                                  maxLength={255}
+                                  className="h-7 text-xs rounded-md bg-background flex-1 min-w-0"
+                                />
+                                <Button
+                                  type="submit"
+                                  size="sm"
+                                  variant="secondary"
+                                  className="h-7 px-2 text-[11px] rounded-md shrink-0 cursor-pointer"
+                                >
+                                  <Check className="w-3 h-3" />
+                                </Button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingDinnerItemId(null)}
+                                  className="h-7 w-6 text-muted-foreground hover:text-foreground flex items-center justify-center shrink-0 cursor-pointer"
+                                  aria-label={t.dinners.cancel}
+                                >
+                                  <X className="w-3 h-3" />
+                                </button>
+                              </form>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={isPending}
+                                  onClick={() =>
+                                    handleMarkDinnerItemBought(
+                                      dinner.id,
+                                      dinner.title,
+                                      item.id,
+                                      item.name
+                                    )
+                                  }
+                                  className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer disabled:opacity-60"
+                                >
+                                  <span className="w-5 h-5 rounded-md border border-border/90 bg-background group-hover:border-amber-500/60 flex items-center justify-center shrink-0 transition-colors">
+                                    <Check className="w-3 h-3 text-transparent group-hover:text-amber-500 transition-colors" />
+                                  </span>
+                                  <div className="min-w-0 flex-1">
+                                    <span className="text-xs sm:text-sm font-semibold text-foreground block truncate leading-tight">
+                                      {item.name}
+                                    </span>
+                                    {showAddedBy && (
+                                      <span className="text-[10px] text-muted-foreground block truncate">
+                                        {t.dinners.addedBy.replace("{name}", item.added_by_name!)}
+                                      </span>
+                                    )}
+                                  </div>
+                                </button>
+
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    disabled={isPending}
+                                    onClick={() =>
+                                      handleMarkDinnerItemBought(
+                                        dinner.id,
+                                        dinner.title,
+                                        item.id,
+                                        item.name
+                                      )
+                                    }
+                                    className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 hover:underline px-1 cursor-pointer"
+                                  >
+                                    {t.dinners.shoppingMarkBought}
+                                  </button>
+
+                                  {canManageItem && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        disabled={isPending}
+                                        onClick={() => {
+                                          setEditingDinnerItemId(item.id);
+                                          setEditingDinnerItemName(item.name);
+                                        }}
+                                        className="h-7 w-7 rounded-md text-muted-foreground/50 hover:text-foreground hover:bg-secondary flex items-center justify-center transition-colors cursor-pointer"
+                                        title={t.dinners.edit}
+                                        aria-label={`Edit ${item.name}`}
+                                      >
+                                        <Pencil className="w-3 h-3" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={isPending}
+                                        onClick={() => handleRemoveDinnerItem(dinner.id, item.id)}
+                                        className="h-7 w-7 rounded-md text-muted-foreground/50 hover:text-destructive hover:bg-destructive/10 flex items-center justify-center transition-colors cursor-pointer"
+                                        title={t.dinners.delete}
+                                        aria-label={`Delete ${item.name}`}
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              </>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+        );
+      })()}
 
       {/* 2. ACTIVE SHOPPING CHECKLIST WORKSPACE */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

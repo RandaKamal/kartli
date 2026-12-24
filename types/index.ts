@@ -276,6 +276,74 @@ export interface ScanReceiptResult {
   lines: ReceiptLine[];
 }
 
+/**
+ * Küchenessen (Group Dinner) domain types.
+ */
+export type DinnerStatus = "OPEN" | "SETTLED" | "ARCHIVED";
+export type DinnerSettlementMode = "DIRECT" | "ORGANIZER_PAYS";
+export type DinnerRsvpStatus = "GOING" | "NOT_GOING";
+
+export interface KitchenDinner {
+  id: string;
+  kitchen_id: string;
+  created_by: string | null;
+  created_by_name?: string | null;
+  title: string;
+  description: string | null;
+  event_date: string | null;
+  currency: string;
+  status: DinnerStatus;
+  settlement_mode: DinnerSettlementMode;
+  settled_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface KitchenDinnerRsvp {
+  id: string;
+  dinner_id: string;
+  user_id: string;
+  user_name?: string | null;
+  status: DinnerRsvpStatus;
+  plus_ones: number;
+  note: string | null;
+  updated_at: string;
+}
+
+export interface KitchenDinnerItem {
+  id: string;
+  dinner_id: string;
+  name: string;
+  added_by: string | null;
+  added_by_name?: string | null;
+  is_purchased: boolean;
+  purchased_by: string | null;
+  purchased_by_name?: string | null;
+  price: number | null;
+  purchased_at: string | null;
+  created_at: string;
+}
+
+export interface KitchenDinnerSettlement {
+  id: string;
+  dinner_id: string;
+  from_user_id: string | null;
+  from_user_name?: string | null;
+  to_user_id: string | null;
+  to_user_name?: string | null;
+  amount: number;
+  is_paid: boolean;
+  paid_at: string | null;
+  marked_paid_by: string | null;
+  created_at: string;
+}
+
+export interface KitchenDinnerWithDetails extends KitchenDinner {
+  rsvps: KitchenDinnerRsvp[];
+  items: KitchenDinnerItem[];
+  settlements: KitchenDinnerSettlement[];
+}
+
 
 /**
  * Module augmentation for NextAuth v5 session, user, and JWT types.

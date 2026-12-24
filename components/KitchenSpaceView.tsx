@@ -10,6 +10,7 @@ import type {
   PantryItem,
   ShoppingListItem,
   KitchenSpaceType,
+  KitchenDinnerWithDetails,
 } from "@/types";
 import { getSpaceTerminology } from "@/lib/spaceTerminology";
 import {
@@ -20,6 +21,7 @@ import {
 import { useTranslation } from "@/lib/i18n";
 import { PantrySection } from "@/components/PantrySection";
 import { ActiveCartSection } from "@/components/ActiveCartSection";
+import { KitchenDinnersSection } from "@/components/kitchen/KitchenDinnersSection";
 import { RoommatesView } from "@/components/kitchen/RoommatesView";
 import { RoommatesModal } from "@/components/kitchen/RoommatesModal";
 import { ExpenseLedgerModal } from "@/components/kitchen/ExpenseLedgerModal";
@@ -82,6 +84,7 @@ export interface KitchenSpaceViewProps {
   pendingKitchenCheckoutsCount?: number;
   /** Kitchen-wide checkout history size, excluding declined checkouts. */
   totalKitchenCheckoutsCount?: number;
+  dinners?: KitchenDinnerWithDetails[];
 }
 
 function getSpaceIcon(spaceType?: string) {
@@ -126,6 +129,8 @@ export function KitchenSpaceView({
   initialPulseStats,
   pendingKitchenCheckoutsCount = 0,
   totalKitchenCheckoutsCount = 0,
+  dinners = [],
+  preferredCurrency = "EUR",
 }: KitchenSpaceViewProps) {
   const { t, locale } = useTranslation();
   const router = useRouter();
@@ -159,6 +164,8 @@ export function KitchenSpaceView({
   const [localPantryItems, setLocalPantryItems] = useState<PantryItem[]>(initialPantryItems);
   const [localShoppingListItems, setLocalShoppingListItems] = useState<ShoppingListItem[]>(initialShoppingListItems);
   const [localMembers, setLocalMembers] = useState<KitchenMemberWithUser[]>(initialMembers);
+  const [localDinners, setLocalDinners] = useState<KitchenDinnerWithDetails[]>(dinners);
+  const [focusDinnerId, setFocusDinnerId] = useState<string | null>(null);
   const [localPendingKitchenCount, setLocalPendingKitchenCount] = useState(
     pendingKitchenCheckoutsCount
   );
@@ -178,6 +185,10 @@ export function KitchenSpaceView({
   useEffect(() => {
     setLocalMembers(initialMembers);
   }, [initialMembers]);
+
+  useEffect(() => {
+    setLocalDinners(dinners);
+  }, [dinners]);
 
   useEffect(() => {
     setLocalPendingKitchenCount(pendingKitchenCheckoutsCount);
@@ -614,6 +625,19 @@ export function KitchenSpaceView({
               }
             />
 
+            {/* KÜCHENESSEN / GROUP DINNERS (expandable card on Kitchen Board) */}
+            <KitchenDinnersSection
+              kitchenId={initialKitchen.id}
+              dinners={localDinners}
+              currentUserId={currentUserId}
+              isAdmin={isAdmin}
+              preferredCurrency={preferredCurrency}
+              onDinnersChange={setLocalDinners}
+              focusDinnerId={focusDinnerId}
+              onFocusDinnerHandled={() => setFocusDinnerId(null)}
+              onOpenShopping={() => handleModeChange("supermarket")}
+            />
+
             {/* ADMIN-ONLY SETTLEMENTS BANNER */}
             {isAdmin && (
               <footer>
@@ -667,7 +691,15 @@ export function KitchenSpaceView({
               kitchenId={initialKitchen.id}
               items={localShoppingListItems}
               pantryItems={localPantryItems}
+              dinners={localDinners}
+              onDinnersChange={setLocalDinners}
+              onOpenDinner={(dinnerId) => {
+                setFocusDinnerId(dinnerId);
+                handleModeChange("board");
+              }}
               currentUserId={currentUserId}
+              isAdmin={isAdmin}
+              preferredCurrency={preferredCurrency}
               spaceType={initialKitchen.space_type}
               onSwitchTab={(tab) => {
                 if (tab === "kitchen") handleModeChange("board");
