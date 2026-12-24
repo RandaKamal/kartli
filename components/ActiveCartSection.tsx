@@ -11,7 +11,11 @@ import {
   duplicateShoppingListItemAction,
 } from "@/app/actions/pantry";
 import type { ShoppingListItem, KitchenSpaceType, PantryItem, KitchenDinnerWithDetails } from "@/types";
-import { updateDinnerItemAction, removeDinnerItemAction } from "@/app/actions/dinner";
+import {
+  addDinnerItemAction,
+  updateDinnerItemAction,
+  removeDinnerItemAction,
+} from "@/app/actions/dinner";
 import { getSpaceTerminology } from "@/lib/spaceTerminology";
 import { capitalize } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n";
@@ -91,6 +95,7 @@ export function ActiveCartSection({
   const [isAddingOneOff, setIsAddingOneOff] = useState(false);
   const [editingDinnerItemId, setEditingDinnerItemId] = useState<string | null>(null);
   const [editingDinnerItemName, setEditingDinnerItemName] = useState("");
+  const [dinnerItemDrafts, setDinnerItemDrafts] = useState<Record<string, string>>({});
 
   const terminology = getSpaceTerminology(spaceType);
 
@@ -494,22 +499,37 @@ export function ActiveCartSection({
         )}
       </Card>
 
-      {/* 1b. UNBOUGHT GROUP DINNER ITEMS (shown only when OPEN dinners have unbought items) */}
+      {/* 1b. GROUP DINNER SHOPPING LIST (home for adding/checking/editing dinner items) */}
       {(() => {
-        const dinnersWithUnbought = dinners
+        const openDinners = dinners
           .filter((d) => d.status === "OPEN")
           .map((d) => ({
             dinner: d,
             unbought: d.items.filter((i) => !i.is_purchased),
-          }))
-          .filter((entry) => entry.unbought.length > 0);
+          }));
 
-        if (dinnersWithUnbought.length === 0) return null;
+        if (openDinners.length === 0) return null;
 
-        const totalUnboughtCount = dinnersWithUnbought.reduce(
+        const totalUnboughtCount = openDinners.reduce(
           (sum, entry) => sum + entry.unbought.length,
           0
         );
+
+        const handleAddDinnerItem = (dinnerId: string, e: React.FormEvent) => {
+          e.preventDefault();
+          const name = (dinnerItemDrafts[dinnerId] || "").trim();
+          if (!name) return;
+          startTransition(async () => {
+            try {
+              const updated = await addDinnerItemAction(kitchenId, dinnerId, { name });
+              setDinnerItemDrafts((prev) => ({ ...prev, [dinnerId]: "" }));
+              onDinnersChange?.(updated);
+              router.refresh();
+            } catch (err: any) {
+              toast.error(err?.message || "Failed to add item.");
+            }
+          });
+        };
 
         const handleMarkDinnerItemBought = (
           dinnerId: string,
@@ -583,9 +603,10 @@ export function ActiveCartSection({
               </span>
             </div>
 
-            <div className="space-y-3">
-              {dinnersWithUnbought.map(({ dinner, unbought }) => {
+            <div className="space-y-4">
+              {openDinners.map(({ dinner, unbought }) => {
                 const isDinnerPrivileged = isAdmin || dinner.created_by === currentUserId;
+                const draftName = dinnerItemDrafts[dinner.id] || "";
 
                 return (
                   <div key={dinner.id} className="space-y-2">
@@ -605,6 +626,38 @@ export function ActiveCartSection({
                       )}
                     </div>
 
+                    <form
+                      onSubmit={(e) => handleAddDinnerItem(dinner.id, e)}
+                      className="flex items-center gap-2"
+                    >
+                      <div className="relative flex-1 min-w-0">
+                        <Plus className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
+                        <Input
+                          value={draftName}
+                          onChange={(e) =>
+                            setDinnerItemDrafts((prev) => ({
+                              ...prev,
+                              [dinner.id]: e.target.value,
+                            }))
+                          }
+                          placeholder={t.dinners.addItemPlaceholder}
+                          disabled={isPending}
+                          maxLength={255}
+                          className="h-8 pl-8 pr-3 text-xs rounded-lg bg-secondary/30 border-border/70"
+                        />
+                      </div>
+                      <Button
+                        type="submit"
+                        size="sm"
+                        variant="secondary"
+                        disabled={isPending || !draftName.trim()}
+                        className="h-8 rounded-lg px-3 text-xs font-medium shrink-0 cursor-pointer"
+                      >
+                        {t.dinners.addItemBtn}
+                      </Button>
+                    </form>
+
+                    {unbought.length > 0 && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {unbought.map((item) => {
                         const canManageItem =
@@ -735,6 +788,7 @@ export function ActiveCartSection({
                         );
                       })}
                     </div>
+                    )}
                   </div>
                 );
               })}

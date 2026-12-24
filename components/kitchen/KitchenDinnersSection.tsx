@@ -9,7 +9,6 @@ import type {
 } from "@/types";
 import { computeDinnerSettlement, fromCents } from "@/lib/dinner-settlement";
 import {
-  addDinnerItemAction,
   archiveDinnerAction,
   createDinnerAction,
   deleteDinnerAction,
@@ -608,10 +607,6 @@ function DinnerCard({
   const { t, locale } = useTranslation();
   const [isPending, startTransition] = useTransition();
 
-  // Local item add form
-  const [newItemName, setNewItemName] = useState("");
-  const [newItemPrice, setNewItemPrice] = useState("");
-  const [showAddItem, setShowAddItem] = useState(false);
   const [showBoughtItems, setShowBoughtItems] = useState(false);
   const [showSplitDetails, setShowSplitDetails] = useState(false);
 
@@ -666,33 +661,6 @@ function DinnerCard({
         onDinnersUpdated(updated);
       } catch (err: any) {
         toast.error(err?.message || "Failed to update RSVP.");
-      }
-    });
-  };
-
-  const handleAddItem = (e: React.FormEvent) => {
-    e.preventDefault();
-    const name = newItemName.trim();
-    if (!name) return;
-
-    const parsedPrice = parsePriceInput(newItemPrice);
-    if (Number.isNaN(parsedPrice)) {
-      toast.error(locale === "de" ? "Ungültiger Preis" : "Invalid price");
-      return;
-    }
-
-    startTransition(async () => {
-      try {
-        const updated = await addDinnerItemAction(kitchenId, dinner.id, {
-          name,
-          isPurchased: parsedPrice !== null,
-          price: parsedPrice,
-        });
-        setNewItemName("");
-        setNewItemPrice("");
-        onDinnersUpdated(updated);
-      } catch (err: any) {
-        toast.error(err?.message || "Failed to add item.");
       }
     });
   };
@@ -1112,19 +1080,7 @@ function DinnerCard({
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
-                    {isOpen && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setShowAddItem((prev) => !prev)}
-                        className="h-7 px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground rounded-lg cursor-pointer gap-1"
-                      >
-                        <Plus className="w-3 h-3" />
-                        <span>{t.dinners.addItemBtn}</span>
-                      </Button>
-                    )}
-                    {openItems.length > 0 && onOpenShopping && (
+                    {(isOpen || openItems.length > 0) && onOpenShopping && (
                       <Button
                         type="button"
                         size="sm"
@@ -1138,55 +1094,6 @@ function DinnerCard({
                     )}
                   </div>
                 </div>
-
-                {isOpen && showAddItem && (
-                  <form
-                    onSubmit={(e) => {
-                      handleAddItem(e);
-                      setShowAddItem(false);
-                    }}
-                    className="flex items-center gap-2"
-                  >
-                    <Input
-                      value={newItemName}
-                      onChange={(e) => setNewItemName(e.target.value)}
-                      placeholder={t.dinners.addItemPlaceholder}
-                      maxLength={255}
-                      disabled={isPending}
-                      autoFocus
-                      className="h-8 text-xs rounded-lg bg-background flex-1 min-w-0"
-                    />
-                    <Input
-                      value={newItemPrice}
-                      onChange={(e) => setNewItemPrice(e.target.value)}
-                      placeholder={t.dinners.addPricePlaceholder}
-                      inputMode="decimal"
-                      disabled={isPending}
-                      className="h-8 text-xs rounded-lg bg-background w-24 shrink-0 tabular-nums"
-                    />
-                    <Button
-                      type="submit"
-                      size="sm"
-                      variant="secondary"
-                      disabled={isPending || !newItemName.trim()}
-                      className="h-8 px-3 text-xs rounded-lg shrink-0 cursor-pointer"
-                    >
-                      {t.dinners.addItemBtn}
-                    </Button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowAddItem(false);
-                        setNewItemName("");
-                        setNewItemPrice("");
-                      }}
-                      className="h-8 w-7 rounded-lg text-muted-foreground hover:text-foreground flex items-center justify-center shrink-0 cursor-pointer"
-                      aria-label={t.dinners.cancel}
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </form>
-                )}
 
                 {/* Bought items & price editor (collapsible, only shown when toggled or organizer has unpriced bought items) */}
                 {boughtItems.length > 0 &&
