@@ -28,6 +28,7 @@ kartli is a shared kitchen app. Housemates keep one grocery list, track what is 
 - Sign up with a username, no email — plus WebAuthn passkeys and admin-verified reset links
 - Invite links, multiple admins, and configurable staple policies
 - Group Dinners (Küchenessen, Beta): separate RSVP, list and automatic cost splitting
+- Shared Kitchen Calendar: adaptive events, recurrence, Küchenessen sync, and read-only `.ics` / `webcal://` subscription feed
 - Scan one or more receipts with Gemini Vision (multi-model fallback) and match items to the cart
 - Leave private items out of the split, or check out without a receipt and an optional note (auto-cleared on settlement)
 - Admin refund view: settle or decline requests with receipt images, multi-currency conversion and 30-day auto-delete

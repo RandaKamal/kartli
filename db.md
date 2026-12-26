@@ -48,6 +48,7 @@ Represents a shared kitchen / household space.
 | `name` | `VARCHAR(255)` | `NOT NULL` | Kitchen display name. |
 | `space_type` | `kitchen_space_type` | `NOT NULL`, `DEFAULT 'FLATSHARE'` | Contextual space preset (`'FLATSHARE'`, `'FAMILY'`, `'NEUTRAL'`, `'OFFICE'`). |
 | `public_view_token` | `VARCHAR(255)` | `NOT NULL`, **UNIQUE** (`kitchens_public_view_token_key`) | Regeneratable token for unauthenticated supermarket read-only guest access. |
+| `calendar_token` | `TEXT` | Nullable, **UNIQUE** (`kitchens_calendar_token_key`) | Dedicated regeneratable token for the read-only iCalendar (`.ics`) subscription feed (`/api/calendar/[token]/feed.ics`). |
 | `creator_id` | `UUID` | Nullable, **FK -> `users.id` (ON DELETE SET NULL)** | User who created the kitchen. |
 | `staple_permission` | `TEXT` | `NOT NULL`, `DEFAULT 'open'` | Permission mode for managing staples (e.g., `'open'` vs restricted). |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT now()` | Kitchen creation timestamp. |
@@ -58,6 +59,7 @@ Represents a shared kitchen / household space.
 * **Indexes**:
   * `kitchens_pkey` UNIQUE (`id`)
   * `kitchens_public_view_token_key` UNIQUE (`public_view_token`)
+  * `kitchens_calendar_token_key` UNIQUE (`calendar_token`)
 
 ---
 
@@ -372,6 +374,37 @@ Persisted payment transfers generated when a Küchenessen event is finalized.
 
 ---
 
+### `kitchen_calendar_events`
+Adaptive shared calendar events belonging to a kitchen (issue #27). Scheduled non-archived `kitchen_dinners` rows are **not** duplicated here; they are projected at read time into the unified calendar view and `.ics` feed.
+
+| Column | Type | Constraints & Defaults | Description |
+|---|---|---|---|
+| `id` | `UUID` | **PK**, `DEFAULT gen_random_uuid()` | Unique event identifier. |
+| `kitchen_id` | `UUID` | `NOT NULL`, **FK -> `kitchens.id` (ON DELETE CASCADE)** | Kitchen this event belongs to. |
+| `created_by` | `UUID` | Nullable, **FK -> `users.id` (ON DELETE SET NULL)** | Member who created the event. |
+| `updated_by` | `UUID` | Nullable, **FK -> `users.id` (ON DELETE SET NULL)** | Member who last edited the event. |
+| `title` | `VARCHAR(255)` | `NOT NULL` | Event title. |
+| `description` | `TEXT` | Nullable | Optional notes/details. |
+| `location` | `VARCHAR(255)` | Nullable | Optional location string. |
+| `category` | `VARCHAR(32)` | `NOT NULL`, `DEFAULT 'GENERAL'`, `CHECK IN ('GENERAL','CLEANING','TRASH','GUESTS','AWAY','BIRTHDAY')` | Adaptive event category driving badge/pill color. |
+| `is_all_day` | `BOOLEAN` | `NOT NULL`, `DEFAULT false` | Whether the event spans whole calendar day(s). |
+| `starts_at` | `TIMESTAMPTZ` | `NOT NULL` | Event start timestamp. |
+| `ends_at` | `TIMESTAMPTZ` | Nullable, `CHECK (ends_at IS NULL OR ends_at >= starts_at)` | Optional end timestamp. |
+| `recurrence_rule` | `TEXT` | `NOT NULL`, `DEFAULT 'NONE'`, `CHECK IN ('NONE','DAILY','WEEKLY','BIWEEKLY','MONTHLY')` | Simple recurrence rule mapped to RFC 5545 `RRULE`. |
+| `recurrence_until` | `DATE` | Nullable | Optional inclusive end date for recurring events. |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT now()` | Creation timestamp. |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT now()` | Last update timestamp (drives `.ics` `SEQUENCE`). |
+
+* **Foreign Keys**:
+  * `kitchen_calendar_events_kitchen_id_fkey`: `FOREIGN KEY ("kitchen_id") REFERENCES "kitchens"("id") ON DELETE CASCADE`
+  * `kitchen_calendar_events_created_by_fkey`: `FOREIGN KEY ("created_by") REFERENCES "users"("id") ON DELETE SET NULL`
+  * `kitchen_calendar_events_updated_by_fkey`: `FOREIGN KEY ("updated_by") REFERENCES "users"("id") ON DELETE SET NULL`
+* **Indexes**:
+  * `kitchen_calendar_events_pkey` UNIQUE (`id`)
+  * `idx_kitchen_calendar_events_kitchen_starts` (`kitchen_id`, `starts_at`)
+
+---
+
 ## 3. Neon Auth Tables (`neon_auth` Schema)
 
 Integrated Neon Auth provider tables for sessions, accounts, and organizations.
@@ -513,6 +546,9 @@ Integrated Neon Auth provider tables for sessions, accounts, and organizations.
 | `kitchen_dinner_settlements` | `from_user_id` | `users` | `id` | `ON DELETE SET NULL` |
 | `kitchen_dinner_settlements` | `to_user_id` | `users` | `id` | `ON DELETE SET NULL` |
 | `kitchen_dinner_settlements` | `marked_paid_by` | `users` | `id` | `ON DELETE SET NULL` |
+| `kitchen_calendar_events` | `kitchen_id` | `kitchens` | `id` | `ON DELETE CASCADE` |
+| `kitchen_calendar_events` | `created_by` | `users` | `id` | `ON DELETE SET NULL` |
+| `kitchen_calendar_events` | `updated_by` | `users` | `id` | `ON DELETE SET NULL` |
 | `neon_auth.account` | `userId` | `neon_auth.user` | `id` | `ON DELETE CASCADE` |
 | `neon_auth.invitation` | `inviterId` | `neon_auth.user` | `id` | `ON DELETE CASCADE` |
 | `neon_auth.invitation` | `organizationId` | `neon_auth.organization` | `id` | `ON DELETE CASCADE` |
