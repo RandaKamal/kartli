@@ -568,24 +568,25 @@ export function KitchenSpaceView({
           </div>
         </header>
 
-        {/* 2. SLEEK SEGMENTED SLIDER (KITCHEN BOARD VS SUPERMARKET RUN) */}
-        <div className="h-10 w-full bg-secondary/50 p-1 rounded-xl border border-border/60 flex items-center">
+        {/* 2. SLEEK SEGMENTED SLIDER (KITCHEN BOARD | SHOPPING | CALENDAR) */}
+        <div className="min-h-10 w-full bg-secondary/50 p-1 rounded-xl border border-border/60 flex items-center gap-0.5 sm:gap-1">
           <button
             type="button"
             onClick={() => handleModeChange("board")}
             className={cn(
-              "flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs sm:text-sm transition-all cursor-pointer select-none",
+              "flex-1 min-w-0 flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 px-2 sm:px-3 rounded-lg text-xs sm:text-sm transition-all cursor-pointer select-none whitespace-nowrap",
               mode === "board"
                 ? "bg-card text-foreground shadow-xs border border-border/70 font-semibold"
                 : "text-muted-foreground hover:text-foreground font-medium transition-colors"
             )}
           >
-            <UtensilsCrossed className="w-3.5 h-3.5" />
-            <span>{t.kitchen.modes.kitchenBoard}</span>
+            <UtensilsCrossed className="w-3.5 h-3.5 shrink-0" />
+            <span className="sm:hidden truncate">{locale === "de" ? "Board" : "Board"}</span>
+            <span className="hidden sm:inline truncate">{t.kitchen.modes.kitchenBoard}</span>
             {neededItemsCount > 0 && (
               <span
                 className={cn(
-                  "text-[10px] font-mono font-medium px-1.5 py-0.5 rounded leading-none tabular-nums",
+                  "text-[10px] font-mono font-medium px-1.5 py-0.5 rounded leading-none tabular-nums shrink-0",
                   mode === "board"
                     ? "bg-secondary text-secondary-foreground border border-border"
                     : "bg-muted text-muted-foreground border border-border/70"
@@ -600,18 +601,19 @@ export function KitchenSpaceView({
             type="button"
             onClick={() => handleModeChange("supermarket")}
             className={cn(
-              "flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs sm:text-sm transition-all cursor-pointer select-none",
+              "flex-1 min-w-0 flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 px-2 sm:px-3 rounded-lg text-xs sm:text-sm transition-all cursor-pointer select-none whitespace-nowrap",
               mode === "supermarket"
                 ? "bg-card text-foreground shadow-xs border border-border/70 font-semibold"
                 : "text-muted-foreground hover:text-foreground font-medium transition-colors"
             )}
           >
-            <ShoppingCart className="w-3.5 h-3.5" />
-            <span>{t.kitchen.modes.supermarketRun}</span>
+            <ShoppingCart className="w-3.5 h-3.5 shrink-0" />
+            <span className="sm:hidden truncate">{locale === "de" ? "Einkauf" : "Shop"}</span>
+            <span className="hidden sm:inline truncate">{t.kitchen.modes.supermarketRun}</span>
             {(activeCartCount > 0 || isCartBadgePulsing) && (
               <span
                 className={cn(
-                  "text-[10px] font-mono font-medium px-1.5 py-0.5 rounded leading-none transition-colors tabular-nums",
+                  "text-[10px] font-mono font-medium px-1.5 py-0.5 rounded leading-none transition-colors tabular-nums shrink-0",
                   mode === "supermarket"
                     ? "bg-primary text-primary-foreground font-semibold"
                     : "bg-secondary text-muted-foreground border border-border/70"
@@ -626,14 +628,14 @@ export function KitchenSpaceView({
             type="button"
             onClick={() => handleModeChange("calendar")}
             className={cn(
-              "flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs sm:text-sm transition-all cursor-pointer select-none",
+              "flex-1 min-w-0 flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 px-2 sm:px-3 rounded-lg text-xs sm:text-sm transition-all cursor-pointer select-none whitespace-nowrap",
               mode === "calendar"
                 ? "bg-card text-foreground shadow-xs border border-border/70 font-semibold"
                 : "text-muted-foreground hover:text-foreground font-medium transition-colors"
             )}
           >
-            <Calendar className="w-3.5 h-3.5" />
-            <span>{t.kitchen.modes.calendar}</span>
+            <Calendar className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">{t.kitchen.modes.calendar}</span>
           </button>
         </div>
 

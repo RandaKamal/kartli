@@ -158,9 +158,11 @@ function buildMonthGridDays(year: number, month: number): Date[] {
   const firstOfMonth = new Date(year, month, 1);
   // Monday = 0 .. Sunday = 6
   const startWeekday = (firstOfMonth.getDay() + 6) % 7;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const totalCells = Math.ceil((startWeekday + daysInMonth) / 7) * 7;
   const gridStart = new Date(year, month, 1 - startWeekday);
   const days: Date[] = [];
-  for (let i = 0; i < 42; i++) {
+  for (let i = 0; i < totalCells; i++) {
     days.push(new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i));
   }
   return days;
@@ -510,9 +512,9 @@ export function KitchenCalendarSection({
   return (
     <div className="space-y-4">
       {/* Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <div className="flex items-center rounded-lg border border-border/60 bg-secondary/40 p-0.5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+        <div className="flex items-center justify-between sm:justify-start gap-2.5">
+          <div className="flex items-center rounded-lg border border-border/60 bg-secondary/40 p-0.5 shrink-0">
             <button
               type="button"
               onClick={goPrevMonth}
@@ -524,7 +526,7 @@ export function KitchenCalendarSection({
             <button
               type="button"
               onClick={goToday}
-              className="h-7 px-2.5 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-card transition-colors cursor-pointer"
+              className="h-7 px-2.5 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-card transition-colors cursor-pointer whitespace-nowrap"
             >
               {t.calendar.today}
             </button>
@@ -537,14 +539,14 @@ export function KitchenCalendarSection({
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
-          <h2 className="text-base sm:text-lg font-semibold tracking-tight capitalize">
+          <h2 className="text-base sm:text-lg font-semibold tracking-tight capitalize truncate">
             {monthLabel}
           </h2>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center justify-between sm:justify-end gap-2">
           {/* Month / Agenda switch */}
-          <div className="flex items-center rounded-lg border border-border/60 bg-secondary/40 p-0.5">
+          <div className="flex items-center rounded-lg border border-border/60 bg-secondary/40 p-0.5 shrink-0">
             <button
               type="button"
               onClick={() => setView("month")}
@@ -573,26 +575,30 @@ export function KitchenCalendarSection({
             </button>
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setIsSubscribeOpen(true)}
-            className="h-8 rounded-lg text-xs gap-1.5 cursor-pointer"
-          >
-            <Link2 className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{t.calendar.subscribeBtn}</span>
-          </Button>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsSubscribeOpen(true)}
+              aria-label={t.calendar.subscribeBtn}
+              title={t.calendar.subscribeBtn}
+              className="h-8 w-8 sm:w-auto sm:px-3 p-0 rounded-lg text-xs gap-1.5 cursor-pointer"
+            >
+              <Link2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{t.calendar.subscribeBtn}</span>
+            </Button>
 
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => openCreateModal()}
-            className="h-8 rounded-lg text-xs gap-1.5 cursor-pointer"
-          >
-            <CalendarPlus className="w-3.5 h-3.5" />
-            <span>{t.calendar.newEvent}</span>
-          </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => openCreateModal()}
+              className="h-8 rounded-lg text-xs gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <CalendarPlus className="w-3.5 h-3.5" />
+              <span>{t.calendar.newEvent}</span>
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -603,7 +609,7 @@ export function KitchenCalendarSection({
             {weekdayLabels.map((wd) => (
               <div
                 key={wd}
-                className="py-2 text-center text-[11px] font-medium uppercase tracking-wider text-muted-foreground"
+                className="py-2 text-center text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-muted-foreground"
               >
                 {wd}
               </div>
@@ -624,11 +630,11 @@ export function KitchenCalendarSection({
                   key={k}
                   onClick={() => openCreateModal(day)}
                   className={cn(
-                    "min-h-[86px] sm:min-h-[104px] p-1.5 flex flex-col gap-1 transition-colors cursor-pointer hover:bg-secondary/30",
-                    !inMonth && "bg-secondary/15 opacity-55"
+                    "min-h-[54px] sm:min-h-[96px] p-1 sm:p-1.5 flex flex-col gap-1 transition-colors cursor-pointer hover:bg-secondary/30",
+                    !inMonth && "bg-secondary/15 opacity-50"
                   )}
                 >
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-center sm:justify-between">
                     <span
                       className={cn(
                         "inline-flex items-center justify-center text-[11px] font-medium w-6 h-6 rounded-full tabular-nums",
@@ -641,7 +647,29 @@ export function KitchenCalendarSection({
                     </span>
                   </div>
 
-                  <div className="flex flex-col gap-1 min-w-0">
+                  {/* Mobile: compact category dots */}
+                  {occs.length > 0 && (
+                    <div className="flex sm:hidden items-center justify-center gap-1 flex-wrap px-0.5">
+                      {occs.slice(0, 4).map((occ) => (
+                        <button
+                          key={occ.key}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedEntry(occ.entry);
+                          }}
+                          aria-label={occ.entry.title}
+                          className={cn(
+                            "w-2 h-2 rounded-full shrink-0 cursor-pointer",
+                            getCategoryStyle(occ.entry.category).dot
+                          )}
+                        />
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Desktop/tablet: labeled event pills */}
+                  <div className="hidden sm:flex flex-col gap-1 min-w-0">
                     {visible.map((occ) => {
                       const style = getCategoryStyle(occ.entry.category);
                       return (
@@ -653,7 +681,7 @@ export function KitchenCalendarSection({
                             setSelectedEntry(occ.entry);
                           }}
                           className={cn(
-                            "w-full text-left px-1.5 py-0.5 rounded border text-[10px] sm:text-[11px] leading-tight truncate flex items-center gap-1 cursor-pointer transition-opacity hover:opacity-85",
+                            "w-full text-left px-1.5 py-0.5 rounded border text-[11px] leading-tight truncate flex items-center gap-1 cursor-pointer transition-opacity hover:opacity-85",
                             style.pill
                           )}
                         >
