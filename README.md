@@ -4,7 +4,7 @@
 
 Shared grocery lists, pantry tracking and receipt splitting for flatshares, families and small teams.
 
-[![Next.js](https://img.shields.io/badge/Next.js-15-black?style=flat-square&logo=next.js)](https://nextjs.org/)
+[![Next.js](https://img.shields.io/badge/Next.js-16-black?style=flat-square&logo=next.js)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-38B2AC?style=flat-square&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
@@ -25,18 +25,16 @@ kartli is a shared kitchen app. Housemates keep one grocery list, track what is 
 ## Features
 
 - Shared grocery list for a flat, family, office or neutral space
-- Sign up with a username, no email
-- Invite links for housemates
-- Scan a receipt and items are matched to the cart
-- Leave private items out of the split
-- Check out without a receipt, with a note for the admin
-- Admin view of refund requests with receipt images, one click to settle
-- Read-only guest link for someone shopping for you, revocable
-- Pantry: mark items out of stock and they go on the list
-- Stats: monthly spend, average receipt, spend per store, most-bought items
-- Color themes, dark and light
-- Push notifications, including iPhone (iOS 16.4+, add to Home Screen)
-- English and German
+- Sign up with a username, no email — plus WebAuthn passkeys and admin-verified reset links
+- Invite links, multiple admins, and configurable staple policies
+- Group Dinners (Küchenessen, Beta): separate RSVP, list and automatic cost splitting
+- Scan one or more receipts with Gemini Vision (multi-model fallback) and match items to the cart
+- Leave private items out of the split, or check out without a receipt and an optional note (auto-cleared on settlement)
+- Admin refund view: settle or decline requests with receipt images, multi-currency conversion and 30-day auto-delete
+- Read-only guest link for someone shopping for you, revocable, with guest-to-account cart handover
+- Pantry tracking with an "in cart" state to prevent double purchases
+- Stats (Pulse): monthly spend, average receipt, spend per store, most-bought items
+- GDPR self-service account deletion, color themes (dark/light), push notifications, and English/German UI
 
 ---
 
@@ -48,8 +46,9 @@ kartli is a shared kitchen app. Housemates keep one grocery list, track what is 
 | **Language** | TypeScript (Strict mode) |
 | **Styling & UI** | Tailwind CSS v4, shadcn/ui, Lucide React, Sonner |
 | **Database** | PostgreSQL via [Neon Serverless](https://neon.tech/) & `pg` connection pool |
-| **Authentication** | Auth.js (NextAuth v5 beta, Credentials provider, stateless JWT sessions) |
+| **Authentication** | Auth.js (NextAuth v5 beta, Credentials JWT sessions) & SimpleWebAuthn (Passkeys) |
 | **AI / Multimodal** | Google Gemini Vision (`@google/generative-ai`) |
+| **Storage & Push** | Vercel Blob (receipts), Web Push (`web-push`) |
 
 ---
 
