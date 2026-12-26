@@ -52,22 +52,24 @@ export async function createKitchen(
   try {
     await client.query("BEGIN");
 
-    // 1. Insert kitchen with public view token
+    // 1. Insert kitchen with public view token and calendar subscription token
     const publicViewToken = generateSecureToken(24);
+    const calendarToken = generateSecureToken(24);
     const spaceType =
       input.spaceType === "FAMILY" || input.spaceType === "NEUTRAL" || input.spaceType === "OFFICE"
         ? input.spaceType
         : "FLATSHARE";
 
     const insertKitchenSql = `
-      INSERT INTO kitchens (name, space_type, public_view_token, creator_id, staple_permission, created_at, updated_at)
-      VALUES ($1, $2, $3, $4, 'open', NOW(), NOW())
-      RETURNING id, name, space_type, public_view_token, creator_id, staple_permission, created_at, updated_at
+      INSERT INTO kitchens (name, space_type, public_view_token, calendar_token, creator_id, staple_permission, created_at, updated_at)
+      VALUES ($1, $2, $3, $4, $5, 'open', NOW(), NOW())
+      RETURNING id, name, space_type, public_view_token, calendar_token, creator_id, staple_permission, created_at, updated_at
     `;
     const { rows: kitchenRows } = await client.query<Kitchen>(insertKitchenSql, [
       kitchenName,
       spaceType,
       publicViewToken,
+      calendarToken,
       creatorUserId,
     ]);
     const kitchen = kitchenRows[0];
@@ -279,7 +281,7 @@ export async function removeKitchenMember(
  */
 export async function getKitchenById(kitchenId: string): Promise<Kitchen | null> {
   const sql = `
-    SELECT id, name, space_type, public_view_token, creator_id, staple_permission, created_at, updated_at
+    SELECT id, name, space_type, public_view_token, calendar_token, creator_id, staple_permission, created_at, updated_at
     FROM kitchens
     WHERE id = $1
   `;
@@ -680,6 +682,61 @@ export async function regeneratePublicViewToken(
   }
 
   return rows[0].public_view_token;
+}
+
+/**
+ * Generates and persists a new read-only iCalendar subscription token for a kitchen.
+ * Only kitchen admins are authorized to execute this action.
+ */
+export async function regenerateCalendarToken(
+  kitchenId: string,
+  adminUserId: string
+): Promise<string> {
+  const isAdmin = await isUserKitchenAdmin(kitchenId, adminUserId);
+  if (!isAdmin) {
+    throw new Error("Unauthorized: Only kitchen admins can regenerate the calendar link.");
+  }
+
+  const newToken = generateSecureToken(24);
+  const { rows } = await pool.query<{ calendar_token: string }>(
+    `UPDATE kitchens
+     SET calendar_token = $1, updated_at = NOW()
+     WHERE id = $2
+     RETURNING calendar_token`,
+    [newToken, kitchenId]
+  );
+
+  if (rows.length === 0) {
+    throw new Error("Kitchen not found.");
+  }
+
+  return rows[0].calendar_token;
+}
+
+/**
+ * Ensures a kitchen has a non-null calendar subscription token (lazy backfill).
+ */
+export async function ensureKitchenCalendarToken(kitchenId: string): Promise<string> {
+  const { rows } = await pool.query<{ calendar_token: string | null }>(
+    `SELECT calendar_token FROM kitchens WHERE id = $1`,
+    [kitchenId]
+  );
+  if (rows.length === 0) {
+    throw new Error("Kitchen not found.");
+  }
+  if (rows[0].calendar_token) {
+    return rows[0].calendar_token;
+  }
+
+  const newToken = generateSecureToken(24);
+  const updated = await pool.query<{ calendar_token: string }>(
+    `UPDATE kitchens
+     SET calendar_token = COALESCE(calendar_token, $1), updated_at = NOW()
+     WHERE id = $2
+     RETURNING calendar_token`,
+    [newToken, kitchenId]
+  );
+  return updated.rows[0].calendar_token;
 }
 
 /**
