@@ -5,11 +5,13 @@ import {
   getKitchenById,
   getUserMembership,
   getKitchenMembersWithUsers,
+  ensureKitchenCalendarToken,
 } from "@/lib/kitchen";
 import { getPantryItems, getShoppingListItems, getKitchenCheckoutCounts } from "@/lib/pantry";
 import { getUserHasCompletedTour } from "@/lib/auth-service";
 import { getKitchenStats } from "@/lib/actions/stats";
 import { getKitchenDinners } from "@/lib/dinner";
+import { getKitchenCalendarEvents } from "@/lib/calendar";
 import { KitchenSpaceView } from "@/components/KitchenSpaceView";
 
 export default async function KitchenPage({
@@ -43,6 +45,7 @@ export default async function KitchenPage({
     hasCompletedTour,
     checkoutCounts,
     dinners,
+    calendarEvents,
   ] = await Promise.all([
     getUserMembership(id, session.user.id),
     getKitchenById(id),
@@ -58,6 +61,10 @@ export default async function KitchenPage({
       console.error("Failed to load kitchen dinners:", err);
       return [];
     }),
+    getKitchenCalendarEvents(id).catch((err) => {
+      console.error("Failed to load kitchen calendar events:", err);
+      return [];
+    }),
   ]);
 
   if (!membership) {
@@ -67,6 +74,10 @@ export default async function KitchenPage({
   if (!kitchen) {
     notFound();
   }
+
+  const calendarToken =
+    kitchen.calendar_token ||
+    (await ensureKitchenCalendarToken(id).catch(() => ""));
 
   const host = headerList.get("x-forwarded-host") || headerList.get("host") || "";
   const protocol = headerList.get("x-forwarded-proto") || "http";
@@ -91,6 +102,8 @@ export default async function KitchenPage({
       pendingKitchenCheckoutsCount={checkoutCounts.pending}
       totalKitchenCheckoutsCount={checkoutCounts.total}
       dinners={dinners}
+      calendarEvents={calendarEvents}
+      calendarToken={calendarToken}
     />
   );
 }

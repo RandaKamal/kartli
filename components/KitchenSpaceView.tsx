@@ -11,6 +11,7 @@ import type {
   ShoppingListItem,
   KitchenSpaceType,
   KitchenDinnerWithDetails,
+  KitchenCalendarEvent,
 } from "@/types";
 import { getSpaceTerminology } from "@/lib/spaceTerminology";
 import {
@@ -22,6 +23,7 @@ import { useTranslation } from "@/lib/i18n";
 import { PantrySection } from "@/components/PantrySection";
 import { ActiveCartSection } from "@/components/ActiveCartSection";
 import { KitchenDinnersSection } from "@/components/kitchen/KitchenDinnersSection";
+import { KitchenCalendarSection } from "@/components/kitchen/KitchenCalendarSection";
 import { RoommatesView } from "@/components/kitchen/RoommatesView";
 import { RoommatesModal } from "@/components/kitchen/RoommatesModal";
 import { ExpenseLedgerModal } from "@/components/kitchen/ExpenseLedgerModal";
@@ -44,6 +46,7 @@ import {
 import {
   UtensilsCrossed,
   ShoppingCart,
+  Calendar,
   Users,
   Settings,
   BarChart3,
@@ -85,6 +88,8 @@ export interface KitchenSpaceViewProps {
   /** Kitchen-wide checkout history size, excluding declined checkouts. */
   totalKitchenCheckoutsCount?: number;
   dinners?: KitchenDinnerWithDetails[];
+  calendarEvents?: KitchenCalendarEvent[];
+  calendarToken?: string;
 }
 
 function getSpaceIcon(spaceType?: string) {
@@ -130,6 +135,8 @@ export function KitchenSpaceView({
   pendingKitchenCheckoutsCount = 0,
   totalKitchenCheckoutsCount = 0,
   dinners = [],
+  calendarEvents = [],
+  calendarToken = "",
   preferredCurrency = "EUR",
 }: KitchenSpaceViewProps) {
   const { t, locale } = useTranslation();
@@ -154,17 +161,26 @@ export function KitchenSpaceView({
   const initialMembers = propMembers;
 
   const effectiveTab = initialTab || defaultTab;
-  // 2-Mode Kitchen Workspace: "board" (Kitchen Board) vs "supermarket" (Supermarket Run)
-  const initialMode =
-    effectiveTab === "cart" || searchParams?.get("tab") === "cart" || searchParams?.get("mode") === "supermarket"
+  const tabParam = searchParams?.get("tab");
+  const modeParam = searchParams?.get("mode");
+  // 3-Mode Kitchen Workspace: "board" (Kitchen Board) | "supermarket" (Shopping) | "calendar" (Calendar)
+  const initialMode: "board" | "supermarket" | "calendar" =
+    effectiveTab === "calendar" || tabParam === "calendar"
+      ? "calendar"
+      : effectiveTab === "cart" || tabParam === "cart" || modeParam === "supermarket"
       ? "supermarket"
       : "board";
 
-  const [mode, setMode] = useState<"board" | "supermarket">(initialMode);
+  const [mode, setMode] = useState<"board" | "supermarket" | "calendar">(initialMode);
   const [localPantryItems, setLocalPantryItems] = useState<PantryItem[]>(initialPantryItems);
   const [localShoppingListItems, setLocalShoppingListItems] = useState<ShoppingListItem[]>(initialShoppingListItems);
   const [localMembers, setLocalMembers] = useState<KitchenMemberWithUser[]>(initialMembers);
   const [localDinners, setLocalDinners] = useState<KitchenDinnerWithDetails[]>(dinners);
+  const [localCalendarEvents, setLocalCalendarEvents] = useState<KitchenCalendarEvent[]>(calendarEvents);
+  const [localCalendarToken, setLocalCalendarToken] = useState<string>(calendarToken);
+  const [autoOpenCalendarCreate, setAutoOpenCalendarCreate] = useState(
+    searchParams?.get("new") === "1"
+  );
   const [focusDinnerId, setFocusDinnerId] = useState<string | null>(null);
   const [localPendingKitchenCount, setLocalPendingKitchenCount] = useState(
     pendingKitchenCheckoutsCount
@@ -189,6 +205,14 @@ export function KitchenSpaceView({
   useEffect(() => {
     setLocalDinners(dinners);
   }, [dinners]);
+
+  useEffect(() => {
+    setLocalCalendarEvents(calendarEvents);
+  }, [calendarEvents]);
+
+  useEffect(() => {
+    setLocalCalendarToken(calendarToken);
+  }, [calendarToken]);
 
   useEffect(() => {
     setLocalPendingKitchenCount(pendingKitchenCheckoutsCount);
@@ -268,15 +292,18 @@ export function KitchenSpaceView({
     }
   };
 
-  const handleModeChange = (newMode: "board" | "supermarket") => {
+  const handleModeChange = (newMode: "board" | "supermarket" | "calendar") => {
     setMode(newMode);
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
       if (newMode === "supermarket") {
         url.searchParams.set("tab", "cart");
+      } else if (newMode === "calendar") {
+        url.searchParams.set("tab", "calendar");
       } else {
         url.searchParams.delete("tab");
       }
+      url.searchParams.delete("new");
       window.history.replaceState({}, "", url.toString());
     }
   };
@@ -541,24 +568,25 @@ export function KitchenSpaceView({
           </div>
         </header>
 
-        {/* 2. SLEEK SEGMENTED SLIDER (KITCHEN BOARD VS SUPERMARKET RUN) */}
-        <div className="h-10 w-full bg-secondary/50 p-1 rounded-xl border border-border/60 flex items-center">
+        {/* 2. SLEEK SEGMENTED SLIDER (KITCHEN BOARD | SHOPPING | CALENDAR) */}
+        <div className="min-h-10 w-full bg-secondary/50 p-1 rounded-xl border border-border/60 flex items-center gap-0.5 sm:gap-1">
           <button
             type="button"
             onClick={() => handleModeChange("board")}
             className={cn(
-              "flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs sm:text-sm transition-all cursor-pointer select-none",
+              "flex-1 min-w-0 flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 px-2 sm:px-3 rounded-lg text-xs sm:text-sm transition-all cursor-pointer select-none whitespace-nowrap",
               mode === "board"
                 ? "bg-card text-foreground shadow-xs border border-border/70 font-semibold"
                 : "text-muted-foreground hover:text-foreground font-medium transition-colors"
             )}
           >
-            <UtensilsCrossed className="w-3.5 h-3.5" />
-            <span>{t.kitchen.modes.kitchenBoard}</span>
+            <UtensilsCrossed className="w-3.5 h-3.5 shrink-0" />
+            <span className="sm:hidden truncate">{locale === "de" ? "Board" : "Board"}</span>
+            <span className="hidden sm:inline truncate">{t.kitchen.modes.kitchenBoard}</span>
             {neededItemsCount > 0 && (
               <span
                 className={cn(
-                  "text-[10px] font-mono font-medium px-1.5 py-0.5 rounded leading-none tabular-nums",
+                  "text-[10px] font-mono font-medium px-1.5 py-0.5 rounded leading-none tabular-nums shrink-0",
                   mode === "board"
                     ? "bg-secondary text-secondary-foreground border border-border"
                     : "bg-muted text-muted-foreground border border-border/70"
@@ -573,18 +601,19 @@ export function KitchenSpaceView({
             type="button"
             onClick={() => handleModeChange("supermarket")}
             className={cn(
-              "flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs sm:text-sm transition-all cursor-pointer select-none",
+              "flex-1 min-w-0 flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 px-2 sm:px-3 rounded-lg text-xs sm:text-sm transition-all cursor-pointer select-none whitespace-nowrap",
               mode === "supermarket"
                 ? "bg-card text-foreground shadow-xs border border-border/70 font-semibold"
                 : "text-muted-foreground hover:text-foreground font-medium transition-colors"
             )}
           >
-            <ShoppingCart className="w-3.5 h-3.5" />
-            <span>{t.kitchen.modes.supermarketRun}</span>
+            <ShoppingCart className="w-3.5 h-3.5 shrink-0" />
+            <span className="sm:hidden truncate">{locale === "de" ? "Einkauf" : "Shop"}</span>
+            <span className="hidden sm:inline truncate">{t.kitchen.modes.supermarketRun}</span>
             {(activeCartCount > 0 || isCartBadgePulsing) && (
               <span
                 className={cn(
-                  "text-[10px] font-mono font-medium px-1.5 py-0.5 rounded leading-none transition-colors tabular-nums",
+                  "text-[10px] font-mono font-medium px-1.5 py-0.5 rounded leading-none transition-colors tabular-nums shrink-0",
                   mode === "supermarket"
                     ? "bg-primary text-primary-foreground font-semibold"
                     : "bg-secondary text-muted-foreground border border-border/70"
@@ -593,6 +622,20 @@ export function KitchenSpaceView({
                 {activeCartCount}
               </span>
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleModeChange("calendar")}
+            className={cn(
+              "flex-1 min-w-0 flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 px-2 sm:px-3 rounded-lg text-xs sm:text-sm transition-all cursor-pointer select-none whitespace-nowrap",
+              mode === "calendar"
+                ? "bg-card text-foreground shadow-xs border border-border/70 font-semibold"
+                : "text-muted-foreground hover:text-foreground font-medium transition-colors"
+            )}
+          >
+            <Calendar className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">{t.kitchen.modes.calendar}</span>
           </button>
         </div>
 
@@ -710,6 +753,32 @@ export function KitchenSpaceView({
               onAllItemsMovedToCart={handleAllItemsMovedToCart}
               onItemRemoved={handleItemRemoved}
               onAddOneOff={handleAddOneOff}
+            />
+          </main>
+        )}
+
+        {/* MODE 3: CALENDAR (Terminkalender — standalone & movable) */}
+        {mode === "calendar" && (
+          <main className="space-y-4 animate-in fade-in-50 duration-150">
+            <KitchenCalendarSection
+              kitchenId={initialKitchen.id}
+              kitchenName={initialKitchen.name}
+              calendarToken={localCalendarToken}
+              events={localCalendarEvents}
+              dinners={localDinners}
+              currentUserId={currentUserId}
+              isAdmin={isAdmin}
+              baseUrl={baseUrl}
+              preferredCurrency={preferredCurrency}
+              autoOpenCreate={autoOpenCalendarCreate}
+              onAutoOpenHandled={() => setAutoOpenCalendarCreate(false)}
+              onEventsChange={setLocalCalendarEvents}
+              onDinnersChange={setLocalDinners}
+              onCalendarTokenChange={setLocalCalendarToken}
+              onOpenDinner={(dinnerId) => {
+                setFocusDinnerId(dinnerId);
+                handleModeChange("board");
+              }}
             />
           </main>
         )}

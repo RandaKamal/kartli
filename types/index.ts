@@ -58,6 +58,7 @@ export interface Kitchen {
   name: string;
   space_type: KitchenSpaceType;
   public_view_token: string;
+  calendar_token?: string | null;
   creator_id?: string | null;
   staple_permission?: StaplePermission;
   created_at: Date;
@@ -342,6 +343,69 @@ export interface KitchenDinnerWithDetails extends KitchenDinner {
   rsvps: KitchenDinnerRsvp[];
   items: KitchenDinnerItem[];
   settlements: KitchenDinnerSettlement[];
+}
+
+/**
+ * Kitchen Calendar (Terminkalender) domain types.
+ */
+export type CalendarEventCategory =
+  | "GENERAL"
+  | "CLEANING"
+  | "TRASH"
+  | "GUESTS"
+  | "AWAY"
+  | "BIRTHDAY";
+
+export type CalendarRecurrenceRule =
+  | "NONE"
+  | "DAILY"
+  | "WEEKLY"
+  | "BIWEEKLY"
+  | "MONTHLY";
+
+export interface KitchenCalendarEvent {
+  id: string;
+  kitchen_id: string;
+  created_by: string | null;
+  created_by_name?: string | null;
+  updated_by: string | null;
+  updated_by_name?: string | null;
+  title: string;
+  description: string | null;
+  location: string | null;
+  category: CalendarEventCategory;
+  is_all_day: boolean;
+  starts_at: string;
+  ends_at: string | null;
+  recurrence_rule: CalendarRecurrenceRule;
+  recurrence_until: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * Unified calendar entry projected from either a general calendar event
+ * or a Küchenessen dinner with an `event_date`.
+ */
+export interface CalendarEntry {
+  uid: string;
+  source: "EVENT" | "DINNER";
+  id: string;
+  kitchen_id: string;
+  title: string;
+  description: string | null;
+  location: string | null;
+  category: CalendarEventCategory | "DINNER";
+  is_all_day: boolean;
+  starts_at: string;
+  ends_at: string | null;
+  recurrence_rule: CalendarRecurrenceRule;
+  recurrence_until: string | null;
+  created_by: string | null;
+  created_by_name?: string | null;
+  dinner_status?: DinnerStatus;
+  going_count?: number;
+  updated_at: string;
 }
 
 

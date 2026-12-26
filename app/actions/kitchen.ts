@@ -15,6 +15,7 @@ import {
   updateKitchenName as updateKitchenNameDb,
   updateKitchenSettings as updateKitchenSettingsDb,
   regeneratePublicViewToken as regeneratePublicViewTokenDb,
+  regenerateCalendarToken as regenerateCalendarTokenDb,
   leaveKitchen as leaveKitchenDb,
   deleteKitchen as deleteKitchenDb,
 } from "@/lib/kitchen";
@@ -373,6 +374,27 @@ export async function regeneratePublicViewTokenAction(
 }
 
 export const regeneratePublicViewToken = regeneratePublicViewTokenAction;
+
+/**
+ * Server Action for an admin to regenerate the read-only iCalendar subscription token.
+ * Instantly invalidates previously shared `.ics` / `webcal://` links.
+ */
+export async function regenerateCalendarTokenAction(
+  params: { kitchenId: string } | string
+): Promise<{ success: boolean; newToken: string }> {
+  const session = await auth();
+  if (!session?.user?.id) {
+    throw new Error("You must be logged in to regenerate the calendar link.");
+  }
+
+  const kitchenId = typeof params === "object" ? params.kitchenId : params;
+  const newToken = await regenerateCalendarTokenDb(kitchenId, session.user.id);
+
+  revalidatePath(`/kitchen/${kitchenId}`);
+  revalidatePath(`/kitchen/${kitchenId}/settings`);
+
+  return { success: true, newToken };
+}
 
 /**
  * Server Action for a member to leave a kitchen.
