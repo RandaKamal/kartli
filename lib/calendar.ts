@@ -33,7 +33,10 @@ function toIso(val: Date | string | null | undefined): string | null {
 
 function toDateOnly(val: Date | string | null | undefined): string | null {
   if (!val) return null;
-  if (val instanceof Date) return val.toISOString().slice(0, 10);
+  if (val instanceof Date) {
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${val.getFullYear()}-${pad(val.getMonth() + 1)}-${pad(val.getDate())}`;
+  }
   return String(val).slice(0, 10);
 }
 
@@ -83,7 +86,7 @@ export async function getKitchenCalendarEvents(
        e.starts_at,
        e.ends_at,
        e.recurrence_rule,
-       e.recurrence_until,
+       TO_CHAR(e.recurrence_until, 'YYYY-MM-DD') AS recurrence_until,
        e.created_at,
        e.updated_at
      FROM kitchen_calendar_events e
@@ -327,7 +330,7 @@ export async function getCalendarFeedByToken(
          e.id, e.kitchen_id, e.created_by, e.updated_by,
          e.title, e.description, e.location, e.category,
          e.is_all_day, e.starts_at, e.ends_at,
-         e.recurrence_rule, e.recurrence_until,
+         e.recurrence_rule, TO_CHAR(e.recurrence_until, 'YYYY-MM-DD') AS recurrence_until,
          e.created_at, e.updated_at
        FROM kitchen_calendar_events e
        WHERE e.kitchen_id = $1
