@@ -856,7 +856,7 @@ export function KitchenCalendarSection({
           </DialogHeader>
 
           <form onSubmit={handleSubmitForm} className="flex flex-col min-h-0 flex-1">
-            <div className="px-6 py-5 space-y-5 overflow-y-auto">
+            <div className="px-6 py-4 space-y-4 overflow-y-auto">
               {!editingEvent && (
                 <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-secondary/50 border border-border/60">
                   <button
@@ -978,15 +978,22 @@ export function KitchenCalendarSection({
                   />
 
                   {createType === "EVENT" && (
-                    <Input
-                      id="cal-end"
-                      type={formAllDay ? "date" : "datetime-local"}
-                      value={formEnd}
-                      onChange={(e) => setFormEnd(e.target.value)}
-                      placeholder={t.calendar.endLabel}
-                      aria-label={t.calendar.endLabel}
-                      className="h-10 rounded-xl bg-secondary/40 border-border/80 text-xs sm:text-sm focus-visible:ring-1 focus-visible:ring-primary/50 focus-visible:border-primary/60"
-                    />
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="cal-end"
+                        className="sm:hidden text-[11px] font-medium uppercase tracking-wider text-muted-foreground"
+                      >
+                        {t.calendar.endLabel}
+                      </Label>
+                      <Input
+                        id="cal-end"
+                        type={formAllDay ? "date" : "datetime-local"}
+                        value={formEnd}
+                        onChange={(e) => setFormEnd(e.target.value)}
+                        aria-label={t.calendar.endLabel}
+                        className="h-10 rounded-xl bg-secondary/40 border-border/80 text-xs sm:text-sm focus-visible:ring-1 focus-visible:ring-primary/50 focus-visible:border-primary/60"
+                      />
+                    </div>
                   )}
                 </div>
               </div>
