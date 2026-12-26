@@ -35,6 +35,7 @@ import {
 import {
   Calendar as CalendarIcon,
   CalendarPlus,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -797,72 +798,98 @@ export function KitchenCalendarSection({
 
       {/* CREATE / EDIT MODAL */}
       <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-        <DialogContent className="rounded-xl max-w-md max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-base font-semibold">
-              {editingEvent ? t.calendar.editEvent : t.calendar.newEvent}
-            </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
+        <DialogContent
+          className="sm:max-w-[480px] p-0 gap-0"
+          onDismiss={() => setIsCreateOpen(false)}
+        >
+          <DialogHeader className="px-6 pt-6 pb-4 pr-12 border-b border-border/60 text-left space-y-1.5">
+            <div className="flex items-center gap-2.5">
+              <div
+                className={cn(
+                  "w-8 h-8 rounded-lg border flex items-center justify-center shrink-0",
+                  createType === "DINNER" && !editingEvent
+                    ? "bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400"
+                    : "bg-primary/10 border-primary/20 text-primary"
+                )}
+              >
+                {createType === "DINNER" && !editingEvent ? (
+                  <UtensilsCrossed className="w-4 h-4" />
+                ) : (
+                  <CalendarPlus className="w-4 h-4" />
+                )}
+              </div>
+              <DialogTitle className="text-base sm:text-lg font-bold tracking-tight">
+                {editingEvent ? t.calendar.editEvent : t.calendar.newEvent}
+              </DialogTitle>
+            </div>
+            <DialogDescription className="text-xs text-muted-foreground leading-relaxed pl-[42px]">
               {t.calendar.subtitle}
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleSubmitForm} className="space-y-4">
-            {!editingEvent && (
-              <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-secondary/50 border border-border/60">
-                <button
-                  type="button"
-                  onClick={() => setCreateType("EVENT")}
-                  className={cn(
-                    "py-1.5 rounded-md text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer",
-                    createType === "EVENT"
-                      ? "bg-card text-foreground shadow-2xs border border-border/60"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
+          <form onSubmit={handleSubmitForm} className="flex flex-col min-h-0 flex-1">
+            <div className="px-6 py-5 space-y-5 overflow-y-auto">
+              {!editingEvent && (
+                <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-secondary/50 border border-border/60">
+                  <button
+                    type="button"
+                    onClick={() => setCreateType("EVENT")}
+                    className={cn(
+                      "h-8 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer",
+                      createType === "EVENT"
+                        ? "bg-card text-foreground shadow-xs border border-border/70 font-semibold"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <CalendarIcon className="w-3.5 h-3.5" />
+                    <span>{t.calendar.typeEvent}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCreateType("DINNER")}
+                    className={cn(
+                      "h-8 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer",
+                      createType === "DINNER"
+                        ? "bg-card text-foreground shadow-xs border border-border/70 font-semibold"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <UtensilsCrossed className="w-3.5 h-3.5" />
+                    <span>{t.calendar.typeDinner}</span>
+                  </button>
+                </div>
+              )}
+
+              {/* Title */}
+              <div className="space-y-2">
+                <Label
+                  htmlFor="cal-title"
+                  className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground"
                 >
-                  <CalendarIcon className="w-3.5 h-3.5" />
-                  <span>{t.calendar.typeEvent}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCreateType("DINNER")}
-                  className={cn(
-                    "py-1.5 rounded-md text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer",
+                  {t.calendar.eventTitleLabel}
+                </Label>
+                <Input
+                  id="cal-title"
+                  value={formTitle}
+                  onChange={(e) => setFormTitle(e.target.value)}
+                  required
+                  maxLength={255}
+                  autoFocus
+                  placeholder={
                     createType === "DINNER"
-                      ? "bg-card text-foreground shadow-2xs border border-border/60"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  <UtensilsCrossed className="w-3.5 h-3.5" />
-                  <span>{t.calendar.typeDinner}</span>
-                </button>
+                      ? t.calendar.dinnerTitlePlaceholder
+                      : t.calendar.eventTitlePlaceholder
+                  }
+                  className="h-10 rounded-xl bg-secondary/40 border-border/80 text-sm focus-visible:ring-1 focus-visible:ring-primary/50 focus-visible:border-primary/60"
+                />
               </div>
-            )}
 
-            <div className="space-y-1.5">
-              <Label htmlFor="cal-title" className="text-xs font-medium">
-                {t.calendar.eventTitleLabel}
-              </Label>
-              <Input
-                id="cal-title"
-                value={formTitle}
-                onChange={(e) => setFormTitle(e.target.value)}
-                required
-                maxLength={255}
-                autoFocus
-                placeholder={
-                  createType === "DINNER"
-                    ? t.calendar.dinnerTitlePlaceholder
-                    : t.calendar.eventTitlePlaceholder
-                }
-                className="h-9 text-sm"
-              />
-            </div>
-
-            {createType === "EVENT" && (
-              <>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-medium">{t.calendar.categoryLabel}</Label>
+              {/* Category */}
+              {createType === "EVENT" && (
+                <div className="space-y-2">
+                  <Label className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                    {t.calendar.categoryLabel}
+                  </Label>
                   <div className="flex flex-wrap gap-1.5">
                     {CATEGORY_ORDER.map((cat) => {
                       const style = getCategoryStyle(cat);
@@ -873,141 +900,170 @@ export function KitchenCalendarSection({
                           type="button"
                           onClick={() => setFormCategory(cat)}
                           className={cn(
-                            "px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer",
+                            "h-7 px-2.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-all cursor-pointer",
                             active
                               ? style.pill
-                              : "border-border/60 bg-secondary/30 text-muted-foreground hover:text-foreground"
+                              : "border-border/60 bg-secondary/30 text-muted-foreground hover:text-foreground hover:bg-secondary/60"
                           )}
                         >
-                          {t.calendar.categories[cat]}
+                          <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", style.dot)} />
+                          <span>{t.calendar.categories[cat]}</span>
                         </button>
                       );
                     })}
                   </div>
                 </div>
-
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="cal-all-day" className="text-xs font-medium cursor-pointer">
-                    {t.calendar.allDay}
-                  </Label>
-                  <Switch
-                    id="cal-all-day"
-                    checked={formAllDay}
-                    onCheckedChange={handleToggleAllDay}
-                  />
-                </div>
-              </>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="cal-start" className="text-xs font-medium">
-                  {t.calendar.startLabel}
-                </Label>
-                <Input
-                  id="cal-start"
-                  type={createType === "EVENT" && formAllDay ? "date" : "datetime-local"}
-                  value={formStart}
-                  onChange={(e) => setFormStart(e.target.value)}
-                  required
-                  className="h-9 text-xs"
-                />
-              </div>
-
-              {createType === "EVENT" && (
-                <div className="space-y-1.5">
-                  <Label htmlFor="cal-end" className="text-xs font-medium">
-                    {t.calendar.endLabel}
-                  </Label>
-                  <Input
-                    id="cal-end"
-                    type={formAllDay ? "date" : "datetime-local"}
-                    value={formEnd}
-                    onChange={(e) => setFormEnd(e.target.value)}
-                    className="h-9 text-xs"
-                  />
-                </div>
               )}
-            </div>
 
-            {createType === "EVENT" && (
-              <>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="cal-repeat" className="text-xs font-medium">
-                      {t.calendar.recurrenceLabel}
-                    </Label>
-                    <select
-                      id="cal-repeat"
-                      value={formRecurrence}
-                      onChange={(e) => setFormRecurrence(e.target.value as CalendarRecurrenceRule)}
-                      className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs text-foreground"
+              {/* Date & Time section */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <Label
+                    htmlFor="cal-start"
+                    className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground"
+                  >
+                    {t.calendar.startLabel}
+                  </Label>
+                  {createType === "EVENT" && (
+                    <label
+                      htmlFor="cal-all-day"
+                      className="inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer select-none"
                     >
-                      {RECURRENCE_ORDER.map((r) => (
-                        <option key={r} value={r}>
-                          {t.calendar.recurrence[r]}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {formRecurrence !== "NONE" && (
-                    <div className="space-y-1.5">
-                      <Label htmlFor="cal-until" className="text-xs font-medium">
-                        {t.calendar.recurrenceUntilLabel}
-                      </Label>
-                      <Input
-                        id="cal-until"
-                        type="date"
-                        value={formRecurrenceUntil}
-                        onChange={(e) => setFormRecurrenceUntil(e.target.value)}
-                        className="h-9 text-xs"
+                      <span>{t.calendar.allDay}</span>
+                      <Switch
+                        id="cal-all-day"
+                        checked={formAllDay}
+                        onCheckedChange={handleToggleAllDay}
                       />
-                    </div>
+                    </label>
                   )}
                 </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="cal-location" className="text-xs font-medium">
-                    {t.calendar.locationLabel}
-                  </Label>
+                <div className={cn("grid gap-2.5", createType === "EVENT" ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1")}>
                   <Input
-                    id="cal-location"
-                    value={formLocation}
-                    onChange={(e) => setFormLocation(e.target.value)}
-                    maxLength={255}
-                    placeholder={t.calendar.locationPlaceholder}
-                    className="h-9 text-xs"
+                    id="cal-start"
+                    type={createType === "EVENT" && formAllDay ? "date" : "datetime-local"}
+                    value={formStart}
+                    onChange={(e) => setFormStart(e.target.value)}
+                    required
+                    className="h-10 rounded-xl bg-secondary/40 border-border/80 text-xs sm:text-sm focus-visible:ring-1 focus-visible:ring-primary/50 focus-visible:border-primary/60"
                   />
-                </div>
-              </>
-            )}
 
-            <div className="space-y-1.5">
-              <Label htmlFor="cal-desc" className="text-xs font-medium">
-                {t.calendar.descriptionLabel}
-              </Label>
-              <textarea
-                id="cal-desc"
-                value={formDescription}
-                onChange={(e) => setFormDescription(e.target.value)}
-                rows={2}
-                placeholder={t.calendar.descriptionPlaceholder}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground resize-none"
-              />
+                  {createType === "EVENT" && (
+                    <Input
+                      id="cal-end"
+                      type={formAllDay ? "date" : "datetime-local"}
+                      value={formEnd}
+                      onChange={(e) => setFormEnd(e.target.value)}
+                      placeholder={t.calendar.endLabel}
+                      aria-label={t.calendar.endLabel}
+                      className="h-10 rounded-xl bg-secondary/40 border-border/80 text-xs sm:text-sm focus-visible:ring-1 focus-visible:ring-primary/50 focus-visible:border-primary/60"
+                    />
+                  )}
+                </div>
+              </div>
+
+              {/* Recurrence & Location */}
+              {createType === "EVENT" && (
+                <div className="space-y-4">
+                  <div className={cn("grid gap-2.5", formRecurrence !== "NONE" ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1")}>
+                    <div className="space-y-2">
+                      <Label
+                        htmlFor="cal-repeat"
+                        className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground"
+                      >
+                        {t.calendar.recurrenceLabel}
+                      </Label>
+                      <div className="relative">
+                        <select
+                          id="cal-repeat"
+                          value={formRecurrence}
+                          onChange={(e) => setFormRecurrence(e.target.value as CalendarRecurrenceRule)}
+                          className="h-10 w-full appearance-none rounded-xl border border-border/80 bg-secondary/40 pl-3 pr-9 text-xs sm:text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 focus-visible:border-primary/60 cursor-pointer"
+                        >
+                          {RECURRENCE_ORDER.map((r) => (
+                            <option key={r} value={r}>
+                              {t.calendar.recurrence[r]}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="w-4 h-4 text-muted-foreground pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                      </div>
+                    </div>
+
+                    {formRecurrence !== "NONE" && (
+                      <div className="space-y-2">
+                        <Label
+                          htmlFor="cal-until"
+                          className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground"
+                        >
+                          {t.calendar.recurrenceUntilLabel}
+                        </Label>
+                        <Input
+                          id="cal-until"
+                          type="date"
+                          value={formRecurrenceUntil}
+                          onChange={(e) => setFormRecurrenceUntil(e.target.value)}
+                          className="h-10 rounded-xl bg-secondary/40 border-border/80 text-xs sm:text-sm focus-visible:ring-1 focus-visible:ring-primary/50 focus-visible:border-primary/60"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label
+                      htmlFor="cal-location"
+                      className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground"
+                    >
+                      {t.calendar.locationLabel}
+                    </Label>
+                    <Input
+                      id="cal-location"
+                      value={formLocation}
+                      onChange={(e) => setFormLocation(e.target.value)}
+                      maxLength={255}
+                      placeholder={t.calendar.locationPlaceholder}
+                      className="h-10 rounded-xl bg-secondary/40 border-border/80 text-sm focus-visible:ring-1 focus-visible:ring-primary/50 focus-visible:border-primary/60"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Notes */}
+              <div className="space-y-2">
+                <Label
+                  htmlFor="cal-desc"
+                  className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground"
+                >
+                  {t.calendar.descriptionLabel}
+                </Label>
+                <textarea
+                  id="cal-desc"
+                  value={formDescription}
+                  onChange={(e) => setFormDescription(e.target.value)}
+                  rows={2}
+                  placeholder={t.calendar.descriptionPlaceholder}
+                  className="w-full rounded-xl border border-border/80 bg-secondary/40 px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/70 resize-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 focus-visible:border-primary/60 transition-colors"
+                />
+              </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="px-6 py-4 border-t border-border/60 bg-secondary/20 flex items-center justify-end gap-2 shrink-0">
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 onClick={() => setIsCreateOpen(false)}
-                className="text-xs"
+                className="h-9 px-4 rounded-xl text-xs font-medium cursor-pointer"
               >
                 {t.common.cancel}
               </Button>
-              <Button type="submit" size="sm" disabled={isPending || !formTitle.trim()} className="text-xs">
+              <Button
+                type="submit"
+                size="sm"
+                disabled={isPending || !formTitle.trim()}
+                className="h-9 px-4 rounded-xl text-xs font-semibold cursor-pointer"
+              >
                 {isPending && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
                 {editingEvent
                   ? t.calendar.saveEvent
@@ -1022,14 +1078,17 @@ export function KitchenCalendarSection({
 
       {/* EVENT DETAIL MODAL */}
       <Dialog open={Boolean(selectedEntry)} onOpenChange={(open) => !open && setSelectedEntry(null)}>
-        <DialogContent className="rounded-xl max-w-md">
+        <DialogContent
+          className="sm:max-w-[460px] p-0 gap-0"
+          onDismiss={() => setSelectedEntry(null)}
+        >
           {selectedEntry && (
             <>
-              <DialogHeader>
-                <div className="flex items-center gap-2 mb-1">
+              <DialogHeader className="px-6 pt-6 pb-4 pr-12 border-b border-border/60 text-left space-y-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span
                     className={cn(
-                      "text-[10px] font-medium px-2 py-0.5 rounded border inline-flex items-center gap-1",
+                      "text-[10px] font-medium px-2 py-0.5 rounded-md border inline-flex items-center gap-1",
                       getCategoryStyle(selectedEntry.category).badge
                     )}
                   >
@@ -1037,15 +1096,17 @@ export function KitchenCalendarSection({
                     {t.calendar.categories[selectedEntry.category]}
                   </span>
                   {selectedEntry.recurrence_rule !== "NONE" && (
-                    <span className="text-[10px] text-muted-foreground inline-flex items-center gap-1">
+                    <span className="text-[11px] text-muted-foreground inline-flex items-center gap-1">
                       <Repeat className="w-3 h-3" />
                       {t.calendar.recurrence[selectedEntry.recurrence_rule]}
                     </span>
                   )}
                 </div>
-                <DialogTitle className="text-base font-semibold">{selectedEntry.title}</DialogTitle>
+                <DialogTitle className="text-base sm:text-lg font-bold tracking-tight">
+                  {selectedEntry.title}
+                </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5" />
+                  <Clock className="w-3.5 h-3.5 shrink-0" />
                   <span>
                     {new Intl.DateTimeFormat(loc, {
                       weekday: "short",
@@ -1065,7 +1126,7 @@ export function KitchenCalendarSection({
                 </DialogDescription>
               </DialogHeader>
 
-              <div className="space-y-3 text-xs">
+              <div className="px-6 py-5 space-y-3 text-xs overflow-y-auto">
                 {selectedEntry.location && (
                   <div className="flex items-center gap-2 text-muted-foreground">
                     <MapPin className="w-3.5 h-3.5 shrink-0" />
@@ -1081,7 +1142,7 @@ export function KitchenCalendarSection({
                 )}
 
                 {selectedEntry.description && (
-                  <p className="text-foreground/90 whitespace-pre-wrap rounded-lg bg-secondary/40 border border-border/50 p-3">
+                  <p className="text-foreground/90 whitespace-pre-wrap rounded-xl bg-secondary/40 border border-border/60 p-3.5 leading-relaxed">
                     {selectedEntry.description}
                   </p>
                 )}
@@ -1093,7 +1154,7 @@ export function KitchenCalendarSection({
                 )}
 
                 {selectedEntry.source === "DINNER" && (
-                  <p className="text-[11px] text-muted-foreground bg-secondary/30 rounded-lg p-2.5 border border-border/50">
+                  <p className="text-[11px] text-muted-foreground bg-secondary/30 rounded-xl p-3 border border-border/60 leading-relaxed">
                     {canModifySelectedDinner
                       ? t.calendar.removeFromCalendarHint
                       : t.calendar.deleteRestrictedHint}
@@ -1101,7 +1162,7 @@ export function KitchenCalendarSection({
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60">
+              <div className="px-6 py-4 border-t border-border/60 bg-secondary/20 flex flex-wrap items-center justify-between gap-2 shrink-0">
                 <a
                   href={`${feedUrl}?entry=${encodeURIComponent(selectedEntry.uid)}`}
                   className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
@@ -1118,7 +1179,7 @@ export function KitchenCalendarSection({
                         variant="outline"
                         size="sm"
                         onClick={() => openEditModal(selectedFullEvent)}
-                        className="h-8 text-xs gap-1 cursor-pointer"
+                        className="h-8 rounded-lg text-xs gap-1 cursor-pointer"
                       >
                         <Pencil className="w-3 h-3" />
                         <span>{t.calendar.editEvent}</span>
@@ -1129,7 +1190,7 @@ export function KitchenCalendarSection({
                         size="sm"
                         disabled={isPending}
                         onClick={() => handleDeleteEvent(selectedEntry.id)}
-                        className="h-8 text-xs gap-1 cursor-pointer"
+                        className="h-8 rounded-lg text-xs gap-1 cursor-pointer"
                       >
                         <Trash2 className="w-3 h-3" />
                         <span>{t.calendar.deleteEvent}</span>
@@ -1149,7 +1210,7 @@ export function KitchenCalendarSection({
                             setSelectedEntry(null);
                             onOpenDinner(id);
                           }}
-                          className="h-8 text-xs gap-1 cursor-pointer"
+                          className="h-8 rounded-lg text-xs gap-1 cursor-pointer"
                         >
                           <UtensilsCrossed className="w-3 h-3" />
                           <span>{t.calendar.openDinnerBtn}</span>
@@ -1162,7 +1223,7 @@ export function KitchenCalendarSection({
                           size="sm"
                           disabled={isPending}
                           onClick={() => handleRemoveDinnerFromCalendar(selectedEntry.id)}
-                          className="h-8 text-xs gap-1 cursor-pointer"
+                          className="h-8 rounded-lg text-xs gap-1 cursor-pointer"
                         >
                           <Trash2 className="w-3 h-3" />
                           <span>{t.calendar.removeFromCalendar}</span>
@@ -1179,21 +1240,28 @@ export function KitchenCalendarSection({
 
       {/* SUBSCRIBE / EXPORT MODAL */}
       <Dialog open={isSubscribeOpen} onOpenChange={setIsSubscribeOpen}>
-        <DialogContent className="rounded-xl max-w-md">
-          <DialogHeader>
-            <DialogTitle className="text-base font-semibold flex items-center gap-2">
-              <CalendarIcon className="w-4 h-4 text-primary" />
-              <span>{t.calendar.subscribeTitle}</span>
-            </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
+        <DialogContent
+          className="sm:max-w-[460px] p-0 gap-0"
+          onDismiss={() => setIsSubscribeOpen(false)}
+        >
+          <DialogHeader className="px-6 pt-6 pb-4 pr-12 border-b border-border/60 text-left space-y-1.5">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0">
+                <CalendarIcon className="w-4 h-4" />
+              </div>
+              <DialogTitle className="text-base sm:text-lg font-bold tracking-tight">
+                {t.calendar.subscribeTitle}
+              </DialogTitle>
+            </div>
+            <DialogDescription className="text-xs text-muted-foreground leading-relaxed pl-[42px]">
               {t.calendar.subscribeDesc}
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4">
+          <div className="px-6 py-5 space-y-4 overflow-y-auto">
             <a
               href={webcalUrl}
-              className="w-full h-9 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+              className="w-full h-10 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span>{t.calendar.openInCalendarApp}</span>
@@ -1204,46 +1272,46 @@ export function KitchenCalendarSection({
                 readOnly
                 value={feedUrl}
                 onFocus={(e) => e.currentTarget.select()}
-                className="h-8 text-[11px] font-mono bg-secondary/40"
+                className="h-9 rounded-xl text-[11px] font-mono bg-secondary/40 border-border/80"
               />
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={handleCopyFeed}
-                className="h-8 px-2.5 text-xs shrink-0 gap-1 cursor-pointer"
+                className="h-9 px-3 rounded-xl text-xs shrink-0 gap-1.5 cursor-pointer"
               >
                 {copiedFeed ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copiedFeed ? t.common.copied : t.common.copy}</span>
               </Button>
             </div>
 
-            <div className="rounded-lg border border-border/60 bg-secondary/30 p-3 space-y-1.5 text-[11px] text-muted-foreground">
+            <div className="rounded-xl border border-border/60 bg-secondary/30 p-3.5 space-y-1.5 text-[11px] text-muted-foreground leading-relaxed">
               <p className="text-foreground/90 font-medium">{t.calendar.readOnlyHint}</p>
               <p>• {t.calendar.appleHint}</p>
               <p>• {t.calendar.googleHint}</p>
               <p>• {t.calendar.quickAddHint}</p>
             </div>
-
-            {isAdmin && (
-              <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/60">
-                <p className="text-[11px] text-muted-foreground">
-                  {t.calendar.regenerateConfirmDesc}
-                </p>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={isRegenerating}
-                  onClick={handleRegenerateFeed}
-                  className="h-8 text-xs shrink-0 gap-1 text-muted-foreground hover:text-destructive cursor-pointer"
-                >
-                  <RefreshCw className={cn("w-3 h-3", isRegenerating && "animate-spin")} />
-                  <span>{t.calendar.regenerateFeedBtn}</span>
-                </Button>
-              </div>
-            )}
           </div>
+
+          {isAdmin && (
+            <div className="px-6 py-4 border-t border-border/60 bg-secondary/20 flex items-center justify-between gap-3 shrink-0">
+              <p className="text-[11px] text-muted-foreground leading-snug">
+                {t.calendar.regenerateConfirmDesc}
+              </p>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={isRegenerating}
+                onClick={handleRegenerateFeed}
+                className="h-8 rounded-lg text-xs shrink-0 gap-1.5 text-muted-foreground hover:text-destructive cursor-pointer"
+              >
+                <RefreshCw className={cn("w-3 h-3", isRegenerating && "animate-spin")} />
+                <span>{t.calendar.regenerateFeedBtn}</span>
+              </Button>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>
